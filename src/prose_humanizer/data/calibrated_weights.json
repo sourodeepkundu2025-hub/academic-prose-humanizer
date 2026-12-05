@@ -1,0 +1,260 @@
+{
+  "schema_version": "prose_humanizer_calibrated_weights_v1",
+  "provenance": {
+    "source_artifact": "Multi-manuscript LOMO-CV calibration corpus & 90-span commercial humanizer forensics",
+    "training_corpora": [
+      "manuscript_a (Academic Manuscript A Baseline, 58% AI)",
+      "manuscript_b (Academic Manuscript B Draft, 73% AI)",
+      "manuscript_c_v1 (Academic Manuscript C v1, 63% Cyan + 11% Purple)",
+      "manuscript_c_v2 (Academic Manuscript C v2, 34% Cyan + 0% Purple)"
+    ],
+    "blind_heldout_corpora": [
+      "eval_split_1 (Held-Out Draft 1: Staccato Chop Backfire, 73% AI)",
+      "eval_split_2 (Held-Out Draft 2: Goodharted LLM Rewrite, 49% AI)"
+    ]
+  },
+  "models": {
+    "tier1_zeroml_antigoodhart_13f": {
+      "model_name": "Tier1_ZeroML_AntiGoodhart_13f",
+      "n_features": 13,
+      "features": [
+        "uniq_cont",
+        "word_ent",
+        "mattr40",
+        "rep_pct",
+        "func_word_pct",
+        "gen_op_pct",
+        "op_dom_pct",
+        "tri_100w",
+        "anti_100w",
+        "parens_100w",
+        "nums_100w",
+        "math_100w",
+        "acronyms_pct"
+      ],
+      "weights": {
+        "uniq_cont": 0.7917,
+        "word_ent": -0.09974,
+        "mattr40": 0.16071,
+        "rep_pct": 0.05614,
+        "func_word_pct": -0.08318,
+        "gen_op_pct": 0.42187,
+        "op_dom_pct": -0.38685,
+        "tri_100w": 0.23766,
+        "anti_100w": 0.42659,
+        "parens_100w": -0.0078,
+        "nums_100w": -0.26741,
+        "math_100w": -0.73471,
+        "acronyms_pct": -0.20895
+      },
+      "scaler_mean": [
+        142.827138,
+        7.087194,
+        0.940343,
+        17.245421,
+        26.252816,
+        30.47069,
+        7.8963,
+        1.148593,
+        0.300613,
+        1.490493,
+        3.596776,
+        1.771004,
+        4.193542
+      ],
+      "scaler_scale": [
+        18.837247,
+        0.228015,
+        0.029251,
+        5.125008,
+        6.753444,
+        20.44544,
+        9.492449,
+        0.870295,
+        0.403285,
+        1.407865,
+        3.286837,
+        2.30968,
+        2.466001
+      ],
+      "intercept": 0.536617,
+      "reference_benchmarks": {
+        "lomo_pooled_oof_auroc": 0.6905,
+        "lomo_pooled_pr_auc": 0.8783,
+        "blind_eval_split_1_auroc": 0.8694,
+        "blind_eval_split_2_auroc": 0.823,
+        "blind_purple_recall_050": 0.75
+      }
+    },
+    "tier2_pure_neural_5f": {
+      "model_name": "Tier2_PureNeural_5f",
+      "n_features": 5,
+      "features": [
+        "fdg_cross_rate",
+        "bino_ratio",
+        "ent_gpt2",
+        "ent_sd_gpt2",
+        "fakespot_logit"
+      ],
+      "weights": {
+        "fdg_cross_rate": -0.21469,
+        "bino_ratio": 0.11089,
+        "ent_gpt2": 0.11423,
+        "ent_sd_gpt2": 0.08909,
+        "fakespot_logit": 0.26541
+      },
+      "scaler_mean": [
+        -0.064085,
+        1.034247,
+        4.48223,
+        2.017114,
+        1.436479
+      ],
+      "scaler_scale": [
+        0.098876,
+        0.05582,
+        0.327978,
+        0.136824,
+        4.029656
+      ],
+      "intercept": 0.045368
+    },
+    "tier3_hybrid_antigoodhart_18f": {
+      "model_name": "Tier3_Hybrid_AntiGoodhart_18f",
+      "n_features": 18,
+      "hybrid_tier1_weight": 0.75,
+      "hybrid_tier3_weight": 0.25,
+      "features": [
+        "fdg_cross_rate",
+        "bino_ratio",
+        "ent_gpt2",
+        "ent_sd_gpt2",
+        "fakespot_logit",
+        "uniq_cont",
+        "word_ent",
+        "mattr40",
+        "rep_pct",
+        "func_word_pct",
+        "gen_op_pct",
+        "op_dom_pct",
+        "tri_100w",
+        "anti_100w",
+        "parens_100w",
+        "nums_100w",
+        "math_100w",
+        "acronyms_pct"
+      ],
+      "weights": {
+        "fdg_cross_rate": -0.01827,
+        "bino_ratio": -0.0385,
+        "ent_gpt2": 0.09078,
+        "ent_sd_gpt2": -0.07155,
+        "fakespot_logit": 0.31947,
+        "uniq_cont": 0.46469,
+        "word_ent": -0.00909,
+        "mattr40": 0.27149,
+        "rep_pct": -0.01235,
+        "func_word_pct": -0.25631,
+        "gen_op_pct": 0.2184,
+        "op_dom_pct": -0.42755,
+        "tri_100w": 0.06343,
+        "anti_100w": 0.22885,
+        "parens_100w": 0.07709,
+        "nums_100w": -0.26515,
+        "math_100w": -0.63887,
+        "acronyms_pct": 0.13011
+      },
+      "scaler_mean": [
+        -0.064085,
+        1.034247,
+        4.48223,
+        2.017114,
+        1.436479,
+        146.196721,
+        7.139488,
+        0.941298,
+        17.00887,
+        24.473821,
+        26.430134,
+        8.785242,
+        1.109632,
+        0.208296,
+        1.831066,
+        3.981778,
+        1.637158,
+        4.658622
+      ],
+      "scaler_scale": [
+        0.098876,
+        0.05582,
+        0.327978,
+        0.136824,
+        4.029656,
+        19.296496,
+        0.229786,
+        0.030634,
+        4.863706,
+        6.786637,
+        19.95268,
+        10.177669,
+        0.83565,
+        0.292797,
+        1.46687,
+        3.537701,
+        2.133761,
+        2.463115
+      ],
+      "intercept": 0.375654,
+      "reference_benchmarks": {
+        "holdout_manuscript_a_auroc": 0.7738,
+        "holdout_manuscript_b_auroc": 0.6771,
+        "blind_eval_split_1_auroc": 0.8949,
+        "blind_eval_split_2_auroc": 0.755
+      }
+    }
+  },
+  "thresholds": {
+    "white_clean_max": 0.35,
+    "low_watch_max": 0.42,
+    "moderate_risk_default": 0.42,
+    "high_risk_min": 0.58,
+    "turnitin_lock_clean_max_pct": 15.0,
+    "turnitin_similarity_editable_min_pct": 25.0,
+    "pdf_alignment_min_ratio": 0.55
+  },
+  "target_bands": {
+    "sentence_length_mean": [18.0, 28.0],
+    "sentence_length_cv": [0.38, 0.46],
+    "sentence_length_iqr": [12.0, 16.0],
+    "sentence_length_max": 45,
+    "adjacent_delta_min": 10.0,
+    "mtld": [190.0, 235.0],
+    "func_word_pct": [25.0, 32.0],
+    "passive_pct": [18.0, 30.0],
+    "trigram_jaccard_vs_source": [0.15, 0.30],
+    "word_delta_pct_target": [-15.0, 20.0],
+    "word_delta_pct_hard_cap": 25.0,
+    "uniq_cont_250w_max": 148.0,
+    "opener_entropy_min_bits": 2.35,
+    "gen_op_pct_band": [6.0, 18.0],
+    "op_dom_pct_min": 12.0,
+    "parens_100w_min": 2.5
+  },
+  "kobak_2025_excess_vocab": [
+    "delve", "delves", "delving", "delved",
+    "intricate", "intricacies", "meticulous", "meticulously",
+    "testament", "pivotal", "tapestry",
+    "underscore", "underscores", "underscoring", "underscored",
+    "showcase", "showcases", "showcasing", "showcased",
+    "realm", "realms", "bolster", "bolsters", "bolstering",
+    "foster", "fosters", "fostering",
+    "harness", "harnesses", "harnessing",
+    "leverage", "leverages", "leveraging", "leveraged",
+    "navigate", "navigating", "multifaceted", "nuanced",
+    "paramount", "comprehensive", "cutting-edge", "groundbreaking",
+    "landscape", "interplay", "synergy", "synergistic",
+    "holistic", "transformative", "elucidate", "elucidates", "elucidating",
+    "salient", "lucid", "commendable", "noteworthy", "burgeoning",
+    "seamless", "seamlessly", "unprecedented", "ever-evolving", "revolutionize"
+  ]
+}

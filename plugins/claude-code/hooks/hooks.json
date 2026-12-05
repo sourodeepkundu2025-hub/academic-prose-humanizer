@@ -1,0 +1,39 @@
+{
+  "hooks": {
+    "UserPromptSubmit": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python -B \"${CLAUDE_PLUGIN_ROOT}/hooks/pre_invocation_route.py\"",
+            "timeout": 15
+          }
+        ]
+      }
+    ],
+    "PreToolUse": [
+      {
+        "matcher": "Write|Edit|MultiEdit|mcp__academic-prose-humanizer__local_apply_patch|mcp__academic-prose-humanizer__harness_apply_and_certify",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python -B \"${CLAUDE_PLUGIN_ROOT}/hooks/pre_write_lock_guard.py\"",
+            "timeout": 15
+          }
+        ]
+      }
+    ],
+    "PostToolUse": [
+      {
+        "matcher": "mcp__academic-prose-humanizer__harness_submit_candidate|mcp__academic-prose-humanizer__local_humanize|mcp__academic-prose-humanizer__local_rewrite_sentence|mcp__academic-prose-humanizer__local_verify_rewrite|mcp__academic-prose-humanizer__harness_apply_and_certify",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python -B \"${CLAUDE_PLUGIN_ROOT}/hooks/post_rewrite_gate.py\"",
+            "timeout": 20
+          }
+        ]
+      }
+    ]
+  }
+}

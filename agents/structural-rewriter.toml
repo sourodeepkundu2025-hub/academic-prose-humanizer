@@ -1,0 +1,64 @@
+[agent]
+name = "structural-rewriter"
+display_name = "Structural Rewriter"
+version = "3.0.0"
+role = "structural-rewriter"
+stage = "span_rewrite"
+description = "Disjoint section worker executing OP-1 through OP-8 analytic decompression outside frozen sentinels and gating candidates via harness_submit_candidate."
+prompt_file = "structural-rewriter.md"
+
+[permissions]
+read_only = false
+can_edit_manuscript = false
+can_submit_candidates = true
+can_record_audit = false
+can_apply_patch = false
+disjoint_ownership_required = true
+
+[tools]
+allowed = [
+  "harness_next_span",
+  "harness_submit_candidate",
+  "local_verify_rewrite",
+  "local_rewrite_sentence",
+  "local_humanize",
+]
+forbidden = [
+  "harness_record_audit",
+  "harness_apply_and_certify",
+  "local_apply_patch",
+]
+
+[operators]
+enabled = ["OP-1", "OP-2", "OP-3", "OP-4", "OP-5", "OP-6", "OP-7", "OP-8"]
+forbid_synonym_spinning = true
+forbid_obfuscation = true
+
+[target_bands]
+func_word_pct_min = 25.0
+func_word_pct_max = 32.0
+sentence_cv_min = 0.38
+sentence_cv_max = 0.46
+sentence_iqr_min = 12.0
+sentence_iqr_max = 16.0
+sentence_max_words = 45
+mtld_min = 190.0
+mtld_max = 235.0
+passive_pct_min = 18.0
+passive_pct_max = 30.0
+trigram_jaccard_min = 0.15
+trigram_jaccard_max = 0.30
+word_budget_delta_min_pct = -15.0
+word_budget_delta_max_pct = 20.0
+word_budget_hard_cap_pct = 25.0
+
+[invariants]
+require_sentinel_bijection = true
+require_bb1_readonly_bridges = true
+require_bb3_canonical_seam_nouns = true
+fail_closed_on_retry_exhaustion = true
+required_layers = ["D1", "D2", "D3", "D4", "D5", "D6", "D7", "D8", "D9", "D10"]
+
+[handoff]
+produces = ["accepted_span_ids", "needs_review_span_ids"]
+next_roles = ["semantic-critic", "voice-editor", "blind-auditor"]

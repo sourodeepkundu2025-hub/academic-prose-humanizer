@@ -1,0 +1,53 @@
+name: CI
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+    branches: [main, master]
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: Python ${{ matrix.python-version }} (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest]
+        python-version: ["3.10", "3.11", "3.12"]
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python ${{ matrix.python-version }}
+        uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+
+      - name: Install build backend and package (zero runtime dependencies)
+        run: |
+          python -m pip install --upgrade pip "setuptools>=68.0" wheel
+          python -m pip install --no-build-isolation --no-deps -e .
+
+      - name: Bytecode compile check
+        run: python -m compileall -q src tests examples
+
+      - name: Run portable unit & integration test suite
+        env:
+          PROSE_HUMANIZER_PORTABLE_TESTS: "1"
+        run: python -B -m unittest discover -s tests -v
+
+      - name: CLI, harness & cross-platform installer smoke checks (100% offline)
+        run: |
+          prose-humanize harness validate-contracts
+          python -B scripts/install_addon.py --target all --dry-run
+          prose-humanize providers
+          prose-humanize detect examples/sample_paper.tex --mode zero_ml
+          prose-humanize grammar examples/sample_manuscript.md
+          prose-humanize humanize examples/sample_paper.tex --provider deterministic_offline --turnitin examples/sample_turnitin_map.json --out /tmp/sample_humanized.tex --receipt /tmp/sample_receipt.json
+          prose-humanize batch examples/sample_batch.json --operation humanize --out /tmp/sample_batch_out.json
+          python examples/sdk_quickstart.py

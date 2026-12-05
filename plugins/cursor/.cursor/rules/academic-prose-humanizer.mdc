@@ -1,0 +1,29 @@
+---
+description: Fail-closed academic prose humanization, Turnitin Mode A remediation, Mode B anti-Goodhart auditing, SHA-256 clean-sentence locking, and D1-D10 invariant guardrails for scholarly manuscripts (.tex, .md, .docx, .txt).
+globs:
+  - "**/*.tex"
+  - "**/*.md"
+  - "**/*.txt"
+  - "**/*.docx"
+alwaysApply: false
+---
+
+# Academic Prose Humanizer — Cursor Editorial Rules
+
+When editing, polishing, auditing, or remediating academic manuscripts with the `academic-prose-humanizer` MCP server (`python -B -m prose_humanizer mcp-serve`), follow these non-negotiable rules:
+
+## 1. Event-Driven Harness Workflow
+- Validate workspace contracts with `harness_validate_contracts` (`contracts/{harness,presets,invariants,routing,team}.toml`).
+- Start multi-sentence revisions with `harness_start_session`, pulling 1 contiguous span per packet via `harness_next_span`, rewriting strictly outside `⟦...⟧` sentinels (`OP-1`–`OP-8`), submitting through `harness_submit_candidate`, recording independent `harness_record_audit`, and patching atomically via `harness_apply_and_certify`.
+- For read-only diagnostics, use `local_detect` (Mode B + Purple-Spin + `most_ai_sentences`/`most_human_sentences`), `local_grammar_check`, `local_grammar_fix` (sentinel-safe), and `local_similarity_check`.
+- For Turnitin PDF/JSON/MD reports, run `local_ingest_turnitin` (Mode A) first; halt immediately on `SIM_CLASSIC` (`RASTERIZED_REPORT_DETECTED`).
+
+## 2. Hard Invariants (`D1`–`D10` & SHA-256 Locks)
+- **Zero drift on `LOCKED_CLEAN` / `WHITE` sentences:** dual SHA-256 hashes must verify at `100%`.
+- **1-to-1 sentinel bijection (`D1`):** keep every `⟦CITE_###⟧`, `⟦REF_###⟧`, `⟦URL_###⟧`, `⟦CODE_###⟧`, `⟦MATH_###⟧`, `⟦TERM_###⟧`, `⟦NUM_###⟧` token verbatim and unmodified exactly once.
+- **Zero factual corruption (`D2`–`D10`):** preserve casing, clinical/bio standards (`TRIPOD+AI`, `DICOM-SR`, `PHF5A`, `CD8+`, `EA.hy926`), numbers, inequalities, units (`pp` vs `%`), named statistical tests, polarity/negation, paragraph parity, cross-span ordinals, and cautious claim modality.
+- **No synonym spinning or obfuscation:** keep `spin_alert == false`; target `func_share` `25–32%`, `CV` `0.38–0.46`, `MTLD` `190–235`, `passive` `18–30%`, `3g-Jaccard` `0.15–0.30`, `max <= 45w`, word delta `-15%` to `+20%` (`+25%` hard cap).
+- **Fail closed:** never patch candidates failing `D1`–`D10`; keep original (`needs_review`) if retries exhaust.
+
+## 3. 3-Axis Controls & Proxy Disclaimer
+Support `readability` (`high_school|university|masters|phd|journalist|general`), `purpose` (`academic|journal_q1|thesis|technical_report|grant|general`), `strength` (`light|balanced|enhanced|maximum`), `voice_policy` (`third_person_strict|first_person_allowed`), `freeze_terms`, `locked_sentences`, and `turnitin_report`. Always state that Mode B is an empirically calibrated offline proxy, never official Turnitin clearance.

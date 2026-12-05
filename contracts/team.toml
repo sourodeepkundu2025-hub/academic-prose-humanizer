@@ -1,0 +1,202 @@
+# Academic Prose Humanizer v3.0 — 5-Role AI Editorial Team Topology Contract
+# Defines disjoint write scopes, handoff transitions, zero self-approval, and fast-path vs parallel swarm thresholds.
+
+schema_version = "prose_humanizer_team_contract_v3"
+
+[topology]
+author_cannot_self_approve = true
+fast_path_max_spans = 3
+parallel_swarm_min_spans = 4
+max_parallel_workers = 4
+default_mode = "auto"
+author_roles = ["structural-rewriter"]
+allowed_auditor_roles = ["semantic-critic", "voice-editor", "blind-auditor"]
+ordered_roles = [
+  "diagnostician",
+  "structural-rewriter",
+  "semantic-critic",
+  "voice-editor",
+  "blind-auditor",
+]
+
+# ---------------------------------------------------------------------------
+# Role Contracts (Disjoint Write Scopes)
+# ---------------------------------------------------------------------------
+
+[roles.diagnostician]
+role_id = "diagnostician"
+stage = 1
+title = "Manuscript & Risk Diagnostician"
+can_edit_prose = false
+can_approve_rewrites = false
+write_scope = [
+  "diagnostics/",
+  "rewrite_plan.json",
+  ".prose_harness/*/intake_summary.json",
+]
+forbidden_paths = [
+  "*.tex",
+  "*.md",
+  "*.docx",
+  "*.txt",
+  "candidates/",
+  "polished/",
+  "audit/",
+  "receipts/",
+]
+next_handoff = "structural-rewriter"
+mcp_tools = [
+  "local_ingest_turnitin",
+  "local_detect",
+  "local_prepare_plan",
+  "harness_start_session",
+]
+responsibilities = "Ingest Mode A Turnitin reports or run Mode B offline diagnostics, lock clean/WHITE sentences with SHA-256, freeze sentinels, and emit editable span directives."
+
+[roles.structural-rewriter]
+role_id = "structural-rewriter"
+stage = 2
+title = "Structural Prose Rewriter"
+can_edit_prose = true
+can_approve_rewrites = false
+write_scope = [
+  "candidates/",
+  ".prose_harness/*/candidates/",
+]
+forbidden_paths = [
+  "diagnostics/",
+  "audit/",
+  "polished/",
+  "receipts/",
+  "LOCKED_WHITE",
+]
+next_handoff = "semantic-critic"
+mcp_tools = [
+  "harness_next_span",
+  "harness_submit_candidate",
+  "local_verify_rewrite",
+]
+responsibilities = "Generate structural clause-level rewrites (OP-1 through OP-8) on frozen editable spans while preserving every sentinel verbatim; cannot self-approve outputs."
+
+[roles.semantic-critic]
+role_id = "semantic-critic"
+stage = 3
+title = "Independent Semantic & Factual Critic"
+can_edit_prose = false
+can_approve_rewrites = true
+write_scope = [
+  "audit/semantic_*.json",
+  ".prose_harness/*/audit_semantic.json",
+]
+forbidden_paths = [
+  "*.tex",
+  "*.md",
+  "*.docx",
+  "*.txt",
+  "candidates/",
+  "polished/",
+  "receipts/",
+]
+next_handoff = "voice-editor"
+mcp_tools = [
+  "harness_record_audit",
+  "local_verify_rewrite",
+]
+responsibilities = "Audit factual fidelity, negation polarity, statistical honesty, citation attribution, and D1-D10 compliance independently of the author."
+
+[roles.voice-editor]
+role_id = "voice-editor"
+stage = 4
+title = "Scholarly Voice & Seam Continuity Editor"
+can_edit_prose = true
+can_approve_rewrites = true
+write_scope = [
+  "polished/",
+  "audit/voice_*.json",
+  ".prose_harness/*/audit_voice.json",
+]
+forbidden_paths = [
+  "diagnostics/",
+  "candidates/",
+  "receipts/",
+  "LOCKED_WHITE",
+]
+next_handoff = "blind-auditor"
+mcp_tools = [
+  "harness_submit_candidate",
+  "harness_record_audit",
+  "local_grammar_check",
+  "local_grammar_fix",
+]
+responsibilities = "Verify scholarly register, voice_policy compliance, BB-1..BB-4 seam flow against locked neighbors, and FLU-1..FLU-5 fluency."
+
+[roles.blind-auditor]
+role_id = "blind-auditor"
+stage = 5
+title = "Blind Final Risk & Lock Auditor"
+can_edit_prose = false
+can_approve_rewrites = true
+write_scope = [
+  "audit/blind_*.json",
+  "receipts/",
+  ".prose_harness/*/audit_blind.json",
+]
+forbidden_paths = [
+  "diagnostics/",
+  "candidates/",
+  "polished/",
+]
+next_handoff = "APPLY_AND_CERTIFY"
+mcp_tools = [
+  "harness_record_audit",
+  "local_detect",
+  "local_similarity_check",
+  "harness_apply_and_certify",
+]
+responsibilities = "Inspect full-document Mode B score delta, zero Purple-Spin status, 100% SHA-256 clean-sentence lock parity, and zero sentinel leaks before sealing the final receipt."
+
+# ---------------------------------------------------------------------------
+# Directed Handoff Transitions
+# ---------------------------------------------------------------------------
+
+[[handoffs]]
+from = "diagnostician"
+to = "structural-rewriter"
+trigger = "on_lock_and_freeze"
+condition = "editable_spans > 0"
+
+[[handoffs]]
+from = "structural-rewriter"
+to = "semantic-critic"
+trigger = "on_candidate_verified"
+condition = "d1_d10_passed and zero_unresolved_sentinels"
+
+[[handoffs]]
+from = "semantic-critic"
+to = "structural-rewriter"
+trigger = "on_semantic_audit_recorded"
+condition = "verdict == REJECT and attempts_remaining > 0"
+
+[[handoffs]]
+from = "semantic-critic"
+to = "voice-editor"
+trigger = "on_semantic_audit_recorded"
+condition = "verdict == PASS"
+
+[[handoffs]]
+from = "voice-editor"
+to = "blind-auditor"
+trigger = "on_semantic_audit_recorded"
+condition = "verdict == PASS"
+
+[[handoffs]]
+from = "blind-auditor"
+to = "structural-rewriter"
+trigger = "on_semantic_audit_recorded"
+condition = "verdict == REJECT and attempts_remaining > 0"
+
+[[handoffs]]
+from = "blind-auditor"
+to = "APPLY_AND_CERTIFY"
+trigger = "on_pre_write_lock_guard"
+condition = "verdict == PASS and lock_parity_100pct"

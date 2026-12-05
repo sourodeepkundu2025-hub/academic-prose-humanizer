@@ -1,0 +1,21 @@
+{
+  "name": "academic-prose-humanizer",
+  "version": "3.0.0",
+  "description": "Offline-first academic prose humanizer, Turnitin Mode A Cyan/Purple remediator with SHA-256 clean locks, Mode B anti-Goodhart auditor, 5-role Editorial Team, and 21-tool stdio MCP event harness.",
+  "author": {
+    "name": "Academic Prose Humanizer Maintainers",
+    "url": "https://github.com/academic-prose-humanizer/academic-prose-humanizer"
+  },
+  "homepage": "https://github.com/academic-prose-humanizer/academic-prose-humanizer",
+  "repository": "https://github.com/academic-prose-humanizer/academic-prose-humanizer",
+  "license": "MIT",
+  "keywords": [
+    "academic-writing",
+    "latex",
+    "prose-humanizer",
+    "turnitin",
+    "mcp-server",
+    "stylometry",
+    "editorial-swarm"
+  ]
+}

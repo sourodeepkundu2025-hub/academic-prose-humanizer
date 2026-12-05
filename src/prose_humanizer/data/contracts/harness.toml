@@ -1,0 +1,117 @@
+# Academic Prose Humanizer v3.0 — Master Event-Driven Harness Contract
+# Authoritative declarative state machine, lifecycle event bus, retry bounds, and fail-closed policies.
+
+schema_version = "prose_humanizer_harness_contract_v3"
+engine_version = "3.0.0"
+
+[state_machine]
+initial_state = "INIT"
+terminal_state = "APPLIED"
+states = [
+  "INIT",
+  "INTAKE",
+  "LOCKED_AND_FROZEN",
+  "REWRITE_DISPATCHED",
+  "CANDIDATE_GATE",
+  "SEMANTIC_AND_VOICE_AUDIT",
+  "CERTIFIED",
+  "APPLIED",
+]
+
+[state_machine.transitions]
+INIT = ["INTAKE"]
+INTAKE = ["LOCKED_AND_FROZEN"]
+LOCKED_AND_FROZEN = ["REWRITE_DISPATCHED", "CERTIFIED"]
+REWRITE_DISPATCHED = ["CANDIDATE_GATE"]
+CANDIDATE_GATE = ["REWRITE_DISPATCHED", "CANDIDATE_GATE", "SEMANTIC_AND_VOICE_AUDIT", "CERTIFIED"]
+SEMANTIC_AND_VOICE_AUDIT = ["REWRITE_DISPATCHED", "SEMANTIC_AND_VOICE_AUDIT", "CERTIFIED"]
+CERTIFIED = ["APPLIED"]
+APPLIED = []
+
+[events]
+ordered_lifecycle = [
+  "on_intake",
+  "on_lock_and_freeze",
+  "on_before_rewrite",
+  "on_candidate_generated",
+  "on_retry_requested",
+  "on_candidate_verified",
+  "on_semantic_audit_recorded",
+  "on_pre_write_lock_guard",
+  "on_apply_and_certify",
+]
+
+[events.definitions.on_intake]
+state = "INTAKE"
+fail_closed = true
+audit_logged = true
+description = "Source text or manuscript ingested, preset axes resolved, and baseline Mode A/B diagnostics recorded."
+
+[events.definitions.on_lock_and_freeze]
+state = "LOCKED_AND_FROZEN"
+fail_closed = true
+audit_logged = true
+description = "Clean/WHITE sentences locked with SHA-256 digests and protected tokens frozen into opaque sentinels."
+
+[events.definitions.on_before_rewrite]
+state = "REWRITE_DISPATCHED"
+fail_closed = false
+audit_logged = true
+description = "Controlled LLM span directive emitted with frozen text, read-only context bridges, preset bands, and allowed operators."
+
+[events.definitions.on_candidate_generated]
+state = "CANDIDATE_GATE"
+fail_closed = true
+audit_logged = true
+description = "One or more candidate rewrites received for deterministic sentinel restoration and D1-D10 invariant gating."
+
+[events.definitions.on_retry_requested]
+state = "CANDIDATE_GATE"
+fail_closed = true
+audit_logged = true
+description = "Candidate rejected or still above target risk with retries remaining; surgical repair feedback emitted."
+
+[events.definitions.on_candidate_verified]
+state = "CANDIDATE_GATE"
+fail_closed = true
+audit_logged = true
+description = "Candidate passed D1-D10 invariants, cleared spin/risk criteria, and stored ranked drafts plus word diff tokens."
+
+[events.definitions.on_semantic_audit_recorded]
+state = "SEMANTIC_AND_VOICE_AUDIT"
+fail_closed = true
+audit_logged = true
+description = "Independent non-author auditor (semantic-critic, voice-editor, or blind-auditor) recorded a verdict."
+
+[events.definitions.on_pre_write_lock_guard]
+state = "CERTIFIED"
+fail_closed = true
+audit_logged = true
+description = "Pre-write guard verified 100% SHA-256 clean-sentence lock parity and zero leaked sentinel tokens before disk write."
+
+[events.definitions.on_apply_and_certify]
+state = "APPLIED"
+fail_closed = true
+audit_logged = true
+description = "Verified rewrites assembled, written atomically when requested, and sealed with a SHA-256 audit receipt."
+
+[execution]
+max_passes = 3
+candidates_per_pass = 2
+return_drafts = 3
+default_mode = "zero_ml"
+hybrid_neural_weight_cap = 0.25
+default_threshold = 0.42
+default_target_score = 35.0
+session_dir_default = ".prose_harness"
+state_filename = "state.json"
+events_filename = "events.jsonl"
+
+[policies]
+fail_closed = true
+zero_self_approval = true
+offline_proxy_disclaimer_required = true
+require_sha256_lock_parity = true
+forbid_unresolved_sentinels = true
+preserve_original_on_exhausted_retries = true
+atomic_writes = true

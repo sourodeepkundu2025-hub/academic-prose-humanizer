@@ -1,0 +1,258 @@
+# Academic Prose Humanizer v3.0 — 4-Axis Control Presets Contract
+# Complete Walter-parity + Q1-academic deterministic target bands across:
+#   readability x purpose x strength x voice_policy
+
+schema_version = "prose_humanizer_presets_contract_v3"
+
+[defaults]
+readability = "university"
+purpose = "academic"
+strength = "enhanced"
+voice_policy = "third_person_strict"
+word_delta_hard_cap = 25.0
+
+# ---------------------------------------------------------------------------
+# Axis 1: Readability (6 levels)
+# ---------------------------------------------------------------------------
+
+[readability.high_school]
+label = "High School"
+guidance = "Clear, direct sentences with straightforward transitions and minimal jargon beyond frozen domain terms."
+mean_sl_min = 14.0
+mean_sl_max = 20.0
+max_sentence_words = 38
+func_share_min = 27.0
+func_share_max = 35.0
+mtld_min = 145.0
+mtld_max = 195.0
+cv_min = 0.34
+cv_max = 0.44
+iqr_min = 10.0
+iqr_max = 14.0
+passive_min = 8.0
+passive_max = 16.0
+
+[readability.university]
+label = "University"
+guidance = "Crisp undergraduate/graduate academic prose balancing analytical precision with natural rhythm."
+mean_sl_min = 18.0
+mean_sl_max = 26.0
+max_sentence_words = 45
+func_share_min = 25.0
+func_share_max = 32.0
+mtld_min = 185.0
+mtld_max = 230.0
+cv_min = 0.38
+cv_max = 0.46
+iqr_min = 12.0
+iqr_max = 16.0
+passive_min = 18.0
+passive_max = 28.0
+
+[readability.masters]
+label = "Master's / Graduate"
+guidance = "Disciplined graduate research prose with tight empirical grounding and smooth clause subordination."
+mean_sl_min = 19.0
+mean_sl_max = 27.0
+max_sentence_words = 45
+func_share_min = 25.0
+func_share_max = 32.0
+mtld_min = 190.0
+mtld_max = 235.0
+cv_min = 0.38
+cv_max = 0.46
+iqr_min = 12.0
+iqr_max = 16.0
+passive_min = 20.0
+passive_max = 30.0
+
+[readability.phd]
+label = "PhD / Peer-Reviewed"
+guidance = "High-rigor scholarly prose matching Q1 peer-reviewed journal cadence, canonical terminology, and guarded claims."
+mean_sl_min = 20.0
+mean_sl_max = 28.0
+max_sentence_words = 45
+func_share_min = 25.0
+func_share_max = 32.0
+mtld_min = 195.0
+mtld_max = 240.0
+cv_min = 0.38
+cv_max = 0.46
+iqr_min = 12.0
+iqr_max = 16.0
+passive_min = 20.0
+passive_max = 30.0
+
+[readability.journalist]
+label = "Science Journalist"
+guidance = "Concrete, vivid, accessible prose with varied sentence lengths and zero academic bloat."
+mean_sl_min = 15.0
+mean_sl_max = 22.0
+max_sentence_words = 38
+func_share_min = 26.0
+func_share_max = 34.0
+mtld_min = 160.0
+mtld_max = 210.0
+cv_min = 0.38
+cv_max = 0.48
+iqr_min = 11.0
+iqr_max = 16.0
+passive_min = 6.0
+passive_max = 14.0
+
+[readability.general]
+label = "General Professional"
+guidance = "Natural, readable professional prose avoiding stiff templates and AI cliches."
+mean_sl_min = 16.0
+mean_sl_max = 24.0
+max_sentence_words = 42
+func_share_min = 26.0
+func_share_max = 34.0
+mtld_min = 165.0
+mtld_max = 215.0
+cv_min = 0.36
+cv_max = 0.46
+iqr_min = 11.0
+iqr_max = 15.0
+passive_min = 12.0
+passive_max = 22.0
+
+# ---------------------------------------------------------------------------
+# Axis 2: Purpose (6 registers)
+# ---------------------------------------------------------------------------
+
+[purpose.academic]
+label = "Academic Essay / Paper"
+guidance = "Formal scholarly register with objective phrasing, clear method-result linkage, and zero hype."
+forbid_contractions = true
+passive_floor = 16.0
+passive_ceiling = 30.0
+max_sentence_words_cap = 45
+func_share_offset = 0.0
+mtld_offset = 0.0
+
+[purpose.journal_q1]
+label = "Q1 Journal Manuscript"
+guidance = "Strict peer-reviewed journal style: bounded claims, exact statistics, and natural passive/active balance."
+forbid_contractions = true
+passive_floor = 18.0
+passive_ceiling = 30.0
+max_sentence_words_cap = 45
+func_share_offset = 0.0
+mtld_offset = 5.0
+
+[purpose.thesis]
+label = "Thesis / Dissertation"
+guidance = "Cohesive multi-section academic register sustaining canonical terminology across long chapters."
+forbid_contractions = true
+passive_floor = 18.0
+passive_ceiling = 30.0
+max_sentence_words_cap = 45
+func_share_offset = 0.0
+mtld_offset = 0.0
+
+[purpose.technical_report]
+label = "Technical Report"
+guidance = "Precise engineering/clinical specification prose focused on concrete architectures, constraints, and measurements."
+forbid_contractions = true
+passive_floor = 14.0
+passive_ceiling = 28.0
+max_sentence_words_cap = 42
+func_share_offset = -1.0
+mtld_offset = 0.0
+
+[purpose.grant]
+label = "Grant Proposal"
+guidance = "Persuasive yet disciplined evidence-based prose highlighting concrete deliverables without promotional buzzwords."
+forbid_contractions = true
+passive_floor = 10.0
+passive_ceiling = 24.0
+max_sentence_words_cap = 42
+func_share_offset = 0.5
+mtld_offset = -5.0
+
+[purpose.general]
+label = "General Writing"
+guidance = "Clean, authentic human prose free from formulaic transitions and synonym-spun shells."
+forbid_contractions = false
+passive_floor = 6.0
+passive_ceiling = 24.0
+max_sentence_words_cap = 42
+func_share_offset = 1.0
+mtld_offset = -10.0
+
+# ---------------------------------------------------------------------------
+# Axis 3: Strength (4 levels)
+# ---------------------------------------------------------------------------
+
+[strength.light]
+label = "Light"
+guidance = "Conservative edit: eliminate AI cliches, QuillBot clefts, and awkward phrasing while staying close to original clause flow."
+temperature = 0.45
+trigram_jaccard_min = 0.45
+trigram_jaccard_max = 0.85
+word_delta_min = -10.0
+word_delta_max = 12.0
+word_delta_hard_cap = 20.0
+target_mode_b_score = 42.0
+candidates_per_pass = 1
+max_passes = 1
+allowed_operators = ["OP-1", "OP-6", "OP-7", "OP-8"]
+
+[strength.balanced]
+label = "Balanced"
+guidance = "Balanced structural edit: unpack telegraphic noun stacks, vary sentence lengths, and diversify openers cleanly."
+temperature = 0.65
+trigram_jaccard_min = 0.25
+trigram_jaccard_max = 0.55
+word_delta_min = -12.0
+word_delta_max = 16.0
+word_delta_hard_cap = 25.0
+target_mode_b_score = 38.0
+candidates_per_pass = 2
+max_passes = 2
+allowed_operators = ["OP-1", "OP-2", "OP-5", "OP-6", "OP-7", "OP-8"]
+
+[strength.enhanced]
+label = "Enhanced"
+guidance = "Full structural re-realization: reshape clause trees, balance active/passive voice (18-30%), raise function-word share (25-32%), and hit 3g-Jaccard 0.15-0.30."
+temperature = 0.75
+trigram_jaccard_min = 0.15
+trigram_jaccard_max = 0.30
+word_delta_min = -15.0
+word_delta_max = 20.0
+word_delta_hard_cap = 25.0
+target_mode_b_score = 35.0
+candidates_per_pass = 2
+max_passes = 3
+allowed_operators = ["OP-1", "OP-2", "OP-3", "OP-4", "OP-5", "OP-6", "OP-7", "OP-8"]
+
+[strength.maximum]
+label = "Maximum"
+guidance = "Deep full-document clause-tree reconstruction on every unlocked sentence while strictly preserving all frozen sentinels, numbers, citations, and facts."
+temperature = 0.85
+trigram_jaccard_min = 0.10
+trigram_jaccard_max = 0.28
+word_delta_min = -15.0
+word_delta_max = 22.0
+word_delta_hard_cap = 25.0
+target_mode_b_score = 30.0
+candidates_per_pass = 3
+max_passes = 3
+allowed_operators = ["OP-1", "OP-2", "OP-3", "OP-4", "OP-5", "OP-6", "OP-7", "OP-8"]
+
+# ---------------------------------------------------------------------------
+# Axis 4: Voice Policy (2 policies)
+# ---------------------------------------------------------------------------
+
+[voice_policy.third_person_strict]
+label = "Strict Third-Person Academic"
+guidance = "NEVER introduce first-person (I, we, our, us) or second-person (you, your) pronouns unless already present in source."
+forbid_first_person = true
+forbid_second_person = true
+
+[voice_policy.first_person_allowed]
+label = "First-Person Academic Allowed"
+guidance = "Academic we/our permitted when natural to the manuscript; NEVER introduce second-person (you, your) pronouns."
+forbid_first_person = false
+forbid_second_person = true

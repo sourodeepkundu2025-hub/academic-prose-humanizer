@@ -1,0 +1,244 @@
+# Academic Prose Humanizer v3.0 — Zero-Corruption Invariants Contract
+# Machine-readable D1-D10 defect gates, SHA-256 LOCKED_WHITE rules, cross-domain shield,
+# FLU-1..FLU-5 fluency guards, and BB-1..BB-4 boundary-bridge rules.
+
+schema_version = "prose_humanizer_invariants_contract_v3"
+
+[gate_policy]
+fail_closed = true
+blocking_severities = ["critical", "high"]
+advisory_severities = ["warning"]
+zero_unresolved_sentinels = true
+sentinel_pattern = "⟦[A-Z]+_\\d{3}⟧"
+
+[locks]
+algorithm = "sha256"
+locked_white_max_ai_ratio = 0.15
+locked_white_max_ai_pct = 15.0
+similarity_editable_min_pct = 25.0
+require_100pct_raw_parity = true
+enforce_multiplicity = true
+rule_summary = "All Turnitin WHITE sentences (and sections < 0.15 AI flag ratio) are SHA-256 locked and must remain byte-identical."
+
+# ---------------------------------------------------------------------------
+# 10-Layer Deterministic Defect Gates (D1 - D10)
+# ---------------------------------------------------------------------------
+
+[defects.D1]
+code = "D1"
+name = "Markup, Citation, Math & Sentinel Bijection"
+default_severity = "critical"
+blocking = true
+rules = [
+  "SENTINEL_BIJECTION_FAILURE",
+  "UNRESOLVED_SENTINEL_LEAK",
+  "LATEX_CITE_ORDER_OR_LOSS",
+  "LATEX_REF_MISMATCH",
+  "LATEX_LABEL_MISMATCH",
+  "LATEX_INLINE_MATH_OBLITERATED",
+  "LATEX_INLINE_MATH_PARTIAL_LOSS",
+  "LATEX_MATH_COMMAND_LOST",
+  "LATEX_BARE_MATH_COMMAND_OUTSIDE_DELIMITERS",
+  "LATEX_ESCAPED_PERCENT_CORRUPTED",
+  "LATEX_TEXTTT_LOST",
+]
+description = "Enforces 1-to-1 bijection of frozen sentinels, exact LaTeX citation/ref/label preservation, inline math integrity, and escaped percent safety."
+
+[defects.D2]
+code = "D2"
+name = "Casing, Preamble & Lowercase Collapse"
+default_severity = "critical"
+blocking = true
+rules = [
+  "HALLUCINATED_PREAMBLE_TOKEN",
+  "TITLE_CASE_CORRUPTION",
+  "ISOLATED_SPURIOUS_MID_SENTENCE_CAP",
+  "LOWERCASE_SENTENCE_COLLAPSE",
+]
+description = "Blocks LLM preamble injection, mid-sentence Title-Case eruptions, isolated spurious capitals, and D2b lowercase sentence collapse."
+
+[defects.D3]
+code = "D3"
+name = "Protected Acronyms, Standards, Bio/Gene Symbols & Technical Compounds"
+default_severity = "critical"
+blocking = true
+rules = [
+  "ENTITY_CASE_MANGLED",
+  "CLINICAL_STANDARD_MANGLED_OR_DROPPED",
+  "DATASET_OR_MODEL_NAME_CORRUPTED",
+  "GENE_OR_BIO_SYMBOL_CORRUPTED",
+  "TECHNICAL_IDENTIFIER_MANGLED_OR_DROPPED",
+  "ACRONYM_CORRUPTED_OR_DROPPED",
+  "CUSTOM_PROTECTED_TERM_VIOLATED",
+  "TECHNICAL_COMPOUND_DEHYPHENATED",
+]
+description = "Verifies exact casing and retention across ALL occurrences of clinical/bio standards, gene symbols, mixed-case datasets/models, snake_case IDs, user freeze_terms, and technical compounds."
+
+[defects.D4]
+code = "D4"
+name = "Numbers, Formulas, Inequalities, Units & Statistical Fabrication Shield"
+default_severity = "critical"
+blocking = true
+rules = [
+  "NUMERIC_VALUE_DROPPED_OR_ALTERED",
+  "NUMERIC_HALLUCINATION_INJECTED",
+  "INEQUALITY_DIRECTION_FLIPPED",
+  "UNIT_OR_MULTIPLIER_DISTORTED",
+  "STATISTICAL_TEST_FABRICATED",
+  "VERBAL_THRESHOLD_FABRICATED",
+]
+description = "Zero tolerance for silent digit transposition, dropped numbers, fabricated statistics/named tests/thresholds, inequality flips, or unit/multiplier distortion."
+
+[defects.D5]
+code = "D5"
+name = "Semantic Polarity, Negation & Scientific Antonym Integrity"
+default_severity = "critical"
+blocking = true
+rules = [
+  "BOOLEAN_NEGATION_FLIP",
+  "SCIENTIFIC_ANTONYM_FLIP",
+  "RETENTION_SELF_CONTRADICTION",
+  "METHOD_REPLACEMENT_INVERSION",
+]
+description = "Blocks boolean negation flips (with vs with no), scientific antonym inversions, domain mistranslations, and logical self-contradictions."
+
+[defects.D6]
+code = "D6"
+name = "Silent Clause & Sentence Deletion Guard"
+default_severity = "critical"
+blocking = true
+rules = [
+  "SILENT_SENTENCE_DELETION",
+  "SILENT_TAIL_TRUNCATION",
+  "STRUCTURED_LABEL_DROPPED",
+]
+description = "Prevents silent tail truncation, dropped clauses/sentences, or stripped structured section labels."
+
+[defects.D7]
+code = "D7"
+name = "Grammar Stutters, Typos, Prose Dashes & Run-On Sentences"
+default_severity = "high"
+blocking = true
+advisory_rules = ["LONG_SENTENCE_WARNING"]
+rules = [
+  "GRAMMAR_STUTTER_OR_TAUTOLOGY",
+  "ORTHOGRAPHY_OR_TYPO_REGRESSION",
+  "PROSE_DASH_VIOLATION",
+  "GRAMMAR_AGREEMENT_REGRESSION",
+  "COMMA_SPLICE_OR_FUSED_SENTENCE",
+  "PARENTHETICAL_CONJUNCTION_ARTIFACT",
+  "RUN_ON_SENTENCE_EXCEEDS_HARD_CAP",
+]
+description = "Eliminates doubled words, typos, prose em/en/spaced dashes, agreement regressions, comma splices, and run-on sentences exceeding the hard word cap."
+
+[defects.D8]
+code = "D8"
+name = "Academic Register, Pronoun Policy, Contractions & Word-Bloat Cap"
+default_severity = "high"
+blocking = true
+advisory_rules = ["WORD_BLOAT_EXCEEDS_CAP"]
+rules = [
+  "SECOND_PERSON_PRONOUN_INTRUSION",
+  "FIRST_PERSON_PRONOUN_INTRUSION",
+  "UNESCAPED_AMPERSAND",
+  "INFORMAL_AND_OR",
+  "INFORMAL_CONTRACTION_INTRUSION",
+  "SCARE_QUOTE_INFLATION",
+  "WORD_BLOAT_EXCEEDS_CAP",
+]
+description = "Enforces voice_policy pronoun hygiene, zero unescaped & or and/or, zero informal contractions in formal academic registers, scare-quote restraint, and word-expansion budget caps."
+
+[defects.D9]
+code = "D9"
+name = "Paragraph-Count Parity & Anti-Split Guard"
+default_severity = "critical"
+blocking = true
+rules = [
+  "PARAGRAPH_COUNT_MISMATCH",
+  "STRAY_PUNCTUATION_PARAGRAPH",
+]
+description = "Preserves exact paragraph-count parity and rejects stray punctuation-only paragraphs."
+
+[defects.D10]
+code = "D10"
+name = "Ordinals, Enumeration Indices & Cross-Span Collision Ledger"
+default_severity = "critical"
+blocking = true
+rules = [
+  "ENUM_INDEX_SHIFT",
+  "ORDINAL_DISCOURSE_SHIFT",
+  "CROSS_SPAN_ORDINAL_COLLISION",
+]
+description = "Protects RQ/Phase/Stage index sets and prevents discourse ordinal shifts or cross-span collisions within a section."
+
+# ---------------------------------------------------------------------------
+# Cross-Domain Protection Shield
+# ---------------------------------------------------------------------------
+
+[cross_domain_shield]
+bio_gene_symbols = true
+dotted_cell_lines = true
+signed_immune_markers = true
+dataset_and_model_names = true
+clinical_and_engineering_standards = true
+latex_markup_and_math = true
+statistical_fabrication_shield = true
+custom_user_freeze_terms = true
+
+# ---------------------------------------------------------------------------
+# Fluency Hardening Guards (FLU-1 through FLU-5)
+# ---------------------------------------------------------------------------
+
+[fluency_guards.FLU-1]
+id = "FLU-1"
+severity = "high"
+name = "No Hyphen Slicing in OP-1"
+rule = "Never slice across hyphenated technical or medical compounds during OP-1 noun-stack unpacking (e.g., classical-surrogate, heart-failure status)."
+
+[fluency_guards.FLU-2]
+id = "FLU-2"
+severity = "high"
+name = "Semantic-Safe OP-2 PP Fronting"
+rule = "Never front prepositional phrases whose referent is clause-internal, contrastive, or anaphoric (e.g., in that case, in the two independent validation cohorts)."
+
+[fluency_guards.FLU-3]
+id = "FLU-3"
+severity = "high"
+name = "No OP-3 Passivization on Coordinated Object Lists"
+rule = "Never passivize transitive clauses with multi-item coordinated direct object lists, preventing split-list dangling subjects."
+
+[fluency_guards.FLU-4]
+id = "FLU-4"
+severity = "high"
+name = "Proper-Noun Organization & Single-Newline Heading Preservation"
+rule = "Preserve proper-noun organization casing (e.g., American Type Culture Collection (ATCC)), standalone numbered headings, Results:/Conclusions: labels, and IEEE Index Terms— lines verbatim."
+
+[fluency_guards.FLU-5]
+id = "FLU-5"
+severity = "high"
+name = "Idiomatic -driven Order, Bound Compounds & Anti-Preposition-Echo"
+rule = "Keep multi-word -driven head nouns intact, never split bound compounds (classical surrogate), prevent duplicate preposition echo across consecutive clauses, and support compact span decompression."
+
+# ---------------------------------------------------------------------------
+# Boundary-Bridge Continuity Rules (BB-1 through BB-4)
+# ---------------------------------------------------------------------------
+
+[boundary_bridges.BB-1]
+id = "BB-1"
+name = "Read-Only Locked Context Bridges"
+rule = "Attach 1-2 read-only locked sentences immediately before and after every editable span without repeating them in rewritten output."
+
+[boundary_bridges.BB-2]
+id = "BB-2"
+name = "Contiguous Intra-Paragraph Span Grouping"
+rule = "Group contiguous flagged sentences within one paragraph into a single editable span; never pack short spans across unrelated paragraphs."
+
+[boundary_bridges.BB-3]
+id = "BB-3"
+name = "Canonical Seam Noun Continuity"
+rule = "Extract canonical domain nouns from read-only locked neighbors and reuse them consistently across edited seams."
+
+[boundary_bridges.BB-4]
+id = "BB-4"
+name = "Seam-Window Mode B Risk Evaluation"
+rule = "Evaluate candidate Mode B risk and spin checks across the assembled (context_before + candidate + context_after) seam window."

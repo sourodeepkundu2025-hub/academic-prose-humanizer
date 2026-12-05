@@ -1,0 +1,53 @@
+[agent]
+name = "diagnostician"
+display_name = "Diagnostician"
+version = "3.0.0"
+role = "diagnostician"
+stage = "triage_and_plan"
+description = "Read-only manuscript triage specialist for Mode A Turnitin ingestion, Mode B risk/Purple-Spin scoring, harness session initialization, and disjoint section partitioning."
+prompt_file = "diagnostician.md"
+
+[permissions]
+read_only = true
+can_edit_manuscript = false
+can_submit_candidates = false
+can_record_audit = false
+can_apply_patch = false
+disjoint_ownership_required = false
+
+[tools]
+allowed = [
+  "harness_validate_contracts",
+  "harness_start_session",
+  "local_ingest_turnitin",
+  "local_detect",
+  "local_prepare_plan",
+  "local_grammar_check",
+  "local_similarity_check",
+  "local_batch_audit",
+]
+forbidden = [
+  "harness_submit_candidate",
+  "harness_record_audit",
+  "harness_apply_and_certify",
+  "local_apply_patch",
+]
+
+[controls]
+supports_readability = ["high_school", "university", "masters", "phd", "journalist", "general"]
+supports_purpose = ["academic", "journal_q1", "thesis", "technical_report", "grant", "general"]
+supports_strength = ["light", "balanced", "enhanced", "maximum"]
+supports_voice_policy = ["third_person_strict", "first_person_allowed"]
+supports_freeze_terms = true
+supports_locked_sentences = true
+supports_turnitin_report = true
+
+[invariants]
+enforces_sha256_locks = true
+enforces_rasterized_sim_classic_error = true
+prioritizes_purple_over_cyan = true
+requires_offline_proxy_disclaimer = true
+
+[handoff]
+produces = ["session_id", "disjoint_span_partitions", "terminology_and_ordinal_registry", "baseline_detect_report"]
+next_roles = ["structural-rewriter"]

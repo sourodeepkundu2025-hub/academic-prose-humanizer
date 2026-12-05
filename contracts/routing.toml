@@ -1,0 +1,180 @@
+# Academic Prose Humanizer v3.0 — Portable Cross-Platform Auto-Routing Contract
+# Drives hooks/pre_invocation_route.py across Antigravity, Claude Code, Codex, Cursor, and Copilot.
+
+schema_version = "prose_humanizer_routing_contract_v3"
+
+[defaults]
+case_insensitive = true
+min_score = 1
+emit_tag = "HUMANIZER_ROUTE"
+silent_on_exclusion = true
+silent_on_no_match = true
+
+# ---------------------------------------------------------------------------
+# Explicit Exclusions (evaluated BEFORE positive routes — fail-safe)
+# ---------------------------------------------------------------------------
+
+[[exclusions]]
+id = "paper-drafting-from-scratch"
+reason = "Out of scope: drafting a new research paper or literature review from scratch belongs to research-authoring workflows, not prose humanization."
+patterns = [
+  "\\bwrite\\s+(?:me\\s+)?(?:a\\s+|an\\s+)?(?:new\\s+)?(?:full\\s+)?(?:research\\s+)?paper\\s+from\\s+scratch\\b",
+  "\\bdraft\\s+(?:a\\s+|an\\s+)?(?:entire|new|full)\\s+(?:research\\s+)?(?:paper|manuscript|literature\\s+review)\\b",
+  "\\bgenerate\\s+(?:a\\s+)?(?:new\\s+)?literature\\s+review\\b",
+  "\\binvent\\s+(?:fake|synthetic)\\s+(?:results|experiments|citations)\\b",
+]
+
+[[exclusions]]
+id = "gate5-latex-build"
+reason = "Out of scope: LaTeX compilation, Gate 5 PDF build, and visual layout debugging belong to the LaTeX build pipeline."
+patterns = [
+  "\\bgate\\s*5\\b",
+  "\\b(?:pdflatex|xelatex|lualatex|latexmk|bibtex|biber)\\b",
+  "\\bcompile\\s+(?:the\\s+)?(?:latex|tex|pdf)\\b",
+  "\\bfix\\s+(?:latex|tex)\\s+(?:build|compilation|overfull\\s+hbox|underfull|pagination)\\b",
+]
+
+[[exclusions]]
+id = "cv-resume-cover-letter"
+reason = "Out of scope: CV, resume, cover letter, and job application writing are excluded from academic prose humanization."
+patterns = [
+  "\\b(?:resume|curriculum\\s+vitae|cover\\s+letter|linkedin\\s+(?:bio|profile)|job\\s+application)\\b",
+  "\\bmy\\s+cv\\b",
+  "\\bhumanize\\s+(?:my\\s+)?cv\\b",
+]
+
+[[exclusions]]
+id = "ui-anti-slop-frontend"
+reason = "Out of scope: UI anti-slop, CSS/HTML/React styling, and frontend layout redesign are excluded."
+patterns = [
+  "\\bui\\s+anti[- ]?slop\\b",
+  "\\bfrontend\\s+(?:design|redesign|styling|layout)\\b",
+  "\\b(?:react|tailwind|css|html)\\s+(?:component|navbar|landing\\s+page|dashboard\\s+ui)\\b",
+]
+
+[[exclusions]]
+id = "marketing-copywriting"
+reason = "Out of scope: marketing copy, SEO blog posts, ad campaigns, and sales emails are excluded."
+patterns = [
+  "\\b(?:marketing\\s+copy|ad\\s+copy|sales\\s+email|cold\\s+email|seo\\s+blog|landing\\s+page\\s+copy|social\\s+media\\s+caption|product\\s+launch\\s+tweet)\\b",
+  "\\bcopywriting\\s+for\\s+(?:ads|funnel|campaign)\\b",
+]
+
+# ---------------------------------------------------------------------------
+# Positive Routes (7 specialized routes)
+# ---------------------------------------------------------------------------
+
+[[routes]]
+id = "turnitin-mode-a-remediation"
+priority = 100
+skill = "turnitin-report-remediator"
+mode = "mode_a_turnitin"
+cli_command = "prose-humanize harness start <source> --is-file --turnitin <report.pdf>"
+mcp_tools = ["local_ingest_turnitin", "harness_start_session", "harness_next_span", "harness_submit_candidate", "harness_apply_and_certify"]
+recommended_preset = { readability = "phd", purpose = "journal_q1", strength = "enhanced", voice_policy = "third_person_strict" }
+description = "Mode A Turnitin AI Writing (Cyan+Purple) or Similarity PDF/JSON/MD remediation with SHA-256 clean-sentence locks."
+patterns = [
+  "\\bturnitin\\b",
+  "\\bmode\\s*a\\b",
+  "\\bcyan\\s*(?:and|\\+|/)\\s*purple\\b",
+  "\\bturnitin\\s+(?:pdf|report|ai\\s+writing|similarity|flags?)\\b",
+  "\\bair-?1\\b",
+  "\\bflagged\\s+(?:cyan|purple)\\b",
+]
+
+[[routes]]
+id = "purple-spin-despin"
+priority = 95
+skill = "academic-prose-humanizer"
+mode = "mode_b_offline"
+cli_command = "prose-humanize harness start <input> --strength enhanced"
+mcp_tools = ["local_detect", "harness_start_session", "harness_next_span", "harness_submit_candidate", "harness_apply_and_certify"]
+recommended_preset = { readability = "phd", purpose = "journal_q1", strength = "enhanced", voice_policy = "third_person_strict" }
+description = "De-spin QuillBot, Walter Writes, or AI-paraphrased purple-flagged prose back to authentic scholarly structure."
+patterns = [
+  "\\b(?:quillbot|walter\\s*writes|stealthwriter|undetectable\\s*ai|hix\\s*bypass|bypassgpt)\\b",
+  "\\b(?:de[- ]?spin|purple[- ]?spin|paraphrase[- ]?spin|synonym[- ]?spin|ai[- ]?paraphrased)\\b",
+  "\\bstrip\\s+quillbot\\b",
+]
+
+[[routes]]
+id = "full-paper-editorial-swarm"
+priority = 90
+skill = "editorial-humanizer-swarm"
+mode = "editorial_swarm"
+cli_command = "prose-humanize harness start <manuscript.tex> --is-file --strength enhanced"
+mcp_tools = ["harness_start_session", "harness_next_span", "harness_submit_candidate", "harness_record_audit", "harness_apply_and_certify"]
+recommended_preset = { readability = "phd", purpose = "journal_q1", strength = "enhanced", voice_policy = "third_person_strict" }
+description = "Full-manuscript parallel multi-section Editorial Team swarm with disjoint ownership and zero self-approval."
+patterns = [
+  "\\b(?:full|entire|whole)\\s+(?:paper|manuscript|thesis|dissertation|latex\\s+file|docx)\\b",
+  "\\beditorial\\s+(?:team|swarm)\\b",
+  "\\bmulti[- ]?section\\s+(?:humaniz|remediat|polish)\\w*\\b",
+  "\\bhumanize\\s+(?:this|my|the)\\s+(?:\\.tex|\\.docx|manuscript|paper|thesis)\\b",
+  "\\bparallel\\s+(?:humaniz|section\\s+rewrit)\\w*\\b",
+]
+
+[[routes]]
+id = "local-web-studio"
+priority = 85
+skill = "academic-prose-humanizer"
+mode = "web_studio"
+cli_command = "prose-humanize serve --host 127.0.0.1 --port 8765"
+mcp_tools = ["local_detect", "local_humanize"]
+recommended_preset = { readability = "university", purpose = "academic", strength = "enhanced", voice_policy = "third_person_strict" }
+description = "Launch the zero-dependency localhost Academic Humanizer Web Studio GUI."
+patterns = [
+  "\\bweb\\s+studio\\b",
+  "\\bprose-humanize\\s+serve\\b",
+  "\\b(?:launch|start|open)\\s+(?:the\\s+)?(?:local\\s+)?(?:humanizer\\s+)?(?:web\\s+(?:ui|gui|server|app)|studio)\\b",
+  "\\b127\\.0\\.0\\.1:8765\\b",
+]
+
+[[routes]]
+id = "zero-report-ai-audit"
+priority = 80
+skill = "ai-prose-auditor"
+mode = "mode_b_offline"
+cli_command = "prose-humanize detect <input> --mode zero_ml"
+mcp_tools = ["local_detect"]
+recommended_preset = { readability = "university", purpose = "academic", strength = "balanced", voice_policy = "third_person_strict" }
+description = "Run calibrated Mode B offline AI-risk audit, Purple-Spin detection, and Most-AI/Most-Human sentence diagnostics."
+patterns = [
+  "\\b(?:detect\\s+ai|ai\\s+detect(?:or|ion)|ai\\s+risk|ai\\s+score|ai\\s+audit|mode\\s*b)\\b",
+  "\\b(?:check|scan|audit)\\s+(?:this\\s+|my\\s+|the\\s+)?(?:text|prose|paper|paragraph|abstract)?\\s*for\\s+ai\\b",
+  "\\bmost\\s+ai\\s+sentences\\b",
+  "\\bstylometr(?:y|ic)\\s+(?:audit|check|score|profile)\\b",
+]
+
+[[routes]]
+id = "grammar-and-originality-check"
+priority = 75
+skill = "ai-prose-auditor"
+mode = "quality_check"
+cli_command = "prose-humanize grammar <input> --fix"
+mcp_tools = ["local_grammar_check", "local_grammar_fix", "local_similarity_check"]
+recommended_preset = { readability = "university", purpose = "academic", strength = "light", voice_policy = "third_person_strict" }
+description = "Run offline academic grammar/style linting, sentinel-safe auto-fix, and k-shingle originality/similarity verification."
+patterns = [
+  "\\b(?:grammar\\s+(?:check|fix|lint)|academic\\s+proofread|originality\\s+check|similarity\\s+check|k-?shingle|plagiarism\\s+check)\\b",
+  "\\bcheck\\s+(?:grammar|originality|similarity)\\b",
+]
+
+[[routes]]
+id = "single-sentence-humanize"
+priority = 70
+skill = "academic-prose-humanizer"
+mode = "harness_interactive"
+cli_command = "prose-humanize harness start - --single-sentence"
+mcp_tools = ["harness_start_session", "harness_next_span", "harness_submit_candidate", "harness_apply_and_certify", "local_rewrite_sentence"]
+recommended_preset = { readability = "university", purpose = "academic", strength = "enhanced", voice_policy = "third_person_strict" }
+description = "Controlled sentence, paragraph, or abstract humanization with Walter-style 4-axis presets, frozen sentinels, and D1-D10 gates."
+patterns = [
+  "\\bhumaniz(?:e|ing|ation|er)\\b",
+  "\\brewrite\\s+(?:this\\s+|the\\s+)?(?:sentence|paragraph|abstract|passage|section|prose)\\b",
+  "\\bsound\\s+more\\s+human\\b",
+  "\\breduce\\s+(?:the\\s+)?ai\\s+(?:score|detection|risk|footprint|signature)\\b",
+  "\\bde-?ai\\b",
+  "\\bremove\\s+ai\\s+(?:tells|cliches|slop|phrasing)\\b",
+  "\\bprose\\s+humanizer\\b",
+]

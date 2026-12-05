@@ -1,0 +1,37 @@
+services:
+  prose-humanizer-studio:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      args:
+        # Install PyMuPDF so Turnitin PDF uploads work out of the box in Docker
+        INSTALL_EXTRAS: "[pdf]"
+    image: academic-prose-humanizer:3.0.0
+    container_name: academic-prose-humanizer
+    # Bind strictly to localhost on the host machine for privacy
+    ports:
+      - "127.0.0.1:8765:8765"
+    # Allow container to reach a host-installed Ollama or LM Studio daemon
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    environment:
+      PROSE_HUMANIZER_DB_PATH: /data/history.db
+      # Point to Ollama running on the host machine (override in .env as needed)
+      OLLAMA_HOST: ${OLLAMA_HOST:-http://host.docker.internal:11434}
+      OLLAMA_MODEL: ${OLLAMA_MODEL:-llama3.1:8b}
+      # Optional OpenAI-compatible local/remote endpoint (LM Studio, vLLM, OpenRouter, Groq)
+      OPENAI_COMPAT_BASE_URL: ${OPENAI_COMPAT_BASE_URL:-}
+      OPENAI_COMPAT_MODEL: ${OPENAI_COMPAT_MODEL:-local-model}
+      OPENAI_COMPAT_API_KEY: ${OPENAI_COMPAT_API_KEY:-}
+      # Optional BYO cloud LLM API keys (kept in memory only; never persisted to SQLite)
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+    volumes:
+      - studio_history:/data
+      # Optionally mount a local manuscripts directory as read-only for CLI runs:
+      # - ./my_manuscripts:/work:ro
+    restart: unless-stopped
+
+volumes:
+  studio_history:

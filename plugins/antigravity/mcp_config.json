@@ -1,0 +1,16 @@
+{
+  "mcpServers": {
+    "academic-prose-humanizer": {
+      "command": "python",
+      "args": [
+        "-B",
+        "-m",
+        "prose_humanizer",
+        "mcp-serve"
+      ],
+      "env": {
+        "PYTHONDONTWRITEBYTECODE": "1"
+      }
+    }
+  }
+}

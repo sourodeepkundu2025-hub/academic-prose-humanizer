@@ -1,0 +1,882 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Academic Prose Humanizer — Local Scholarly Studio</title>
+  <link rel="icon" type="image/svg+xml" href="/favicon.ico">
+  <link rel="stylesheet" href="/static/styles.css">
+</head>
+<body>
+  <div class="studio-shell" id="studio-shell">
+    <!-- Left Navigation Sidebar -->
+    <aside class="sidebar" id="sidebar" aria-label="Primary studio navigation">
+      <div class="brand-block">
+        <div class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 2L4 5v6.09c0 5.05 3.41 9.76 8 10.91 4.59-1.15 8-5.86 8-10.91V5l-8-3z"/>
+            <path d="M9 12l2 2 4-4"/>
+          </svg>
+        </div>
+        <div class="brand-copy">
+          <div class="brand-title">Prose Studio</div>
+          <div class="brand-sub">Academic Humanizer <span id="app-version" class="ver-pill">v2.1</span></div>
+        </div>
+        <button type="button" class="btn-ghost btn-xs sidebar-collapse-btn" id="btn-sidebar-collapse" title="Collapse or expand sidebar" aria-label="Collapse sidebar">
+          <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"/></svg>
+        </button>
+      </div>
+
+      <nav class="nav-list" role="tablist" aria-orientation="vertical">
+        <div class="nav-group-label">Editorial Workbench</div>
+        <button type="button" class="nav-item active" data-view="humanizer" role="tab" aria-selected="true" title="Humanizer Studio">
+          <svg class="nav-ico" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>
+          <span class="nav-label">Humanizer Studio</span>
+        </button>
+        <button type="button" class="nav-item" data-view="detector" role="tab" aria-selected="false" title="AI Detector">
+          <svg class="nav-ico" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>
+          <span class="nav-label">AI Detector</span>
+        </button>
+        <button type="button" class="nav-item" data-view="turnitin" role="tab" aria-selected="false" title="Turnitin Studio">
+          <svg class="nav-ico" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="8" y1="13" x2="16" y2="13"/><line x1="8" y1="17" x2="13" y2="17"/></svg>
+          <span class="nav-label">Turnitin Studio</span>
+          <span class="nav-badge hidden" id="nav-turnitin-badge">0</span>
+        </button>
+
+        <div class="nav-group-label">Verification &amp; Scale</div>
+        <button type="button" class="nav-item" data-view="grammar" role="tab" aria-selected="false" title="Grammar & Style">
+          <svg class="nav-ico" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16"/><path d="M4 12h10"/><path d="M4 17h7"/><polyline points="15 15 17 17 21 13"/></svg>
+          <span class="nav-label">Grammar &amp; Style</span>
+        </button>
+        <button type="button" class="nav-item" data-view="similarity" role="tab" aria-selected="false" title="Originality Guard">
+          <svg class="nav-ico" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="12" height="14" rx="2"/><path d="M9 20h10a2 2 0 0 0 2-2V8"/></svg>
+          <span class="nav-label">Originality Guard</span>
+        </button>
+        <button type="button" class="nav-item" data-view="batch" role="tab" aria-selected="false" title="Batch Queue">
+          <svg class="nav-ico" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>
+          <span class="nav-label">Batch Queue</span>
+        </button>
+
+        <div class="nav-group-label">Workspace</div>
+        <button type="button" class="nav-item" data-view="history" role="tab" aria-selected="false" title="History & Providers">
+          <svg class="nav-ico" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l4 2"/></svg>
+          <span class="nav-label">History &amp; Providers</span>
+        </button>
+      </nav>
+
+      <div class="sidebar-footer">
+        <div class="server-pill" id="server-status-pill" title="Bound strictly to localhost">
+          <span class="status-dot" id="server-status-dot"></span>
+          <span class="truncate-label" id="server-status-text">Checking server...</span>
+        </div>
+        <div class="sidebar-footer-row">
+          <span class="meta-micro truncate-label" id="sidebar-provider-indicator" title="Offline Structural-Lite">Offline Engine</span>
+          <button type="button" class="btn-icon-text" id="btn-theme-toggle" title="Toggle light/dark theme">
+            <svg class="ico-sun" viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>
+            <span id="theme-toggle-label">Dark</span>
+          </button>
+        </div>
+      </div>
+      <div class="sidebar-resizer" id="sidebar-resizer" role="separator" aria-orientation="vertical" title="Drag to resize sidebar"></div>
+    </aside>
+
+    <!-- Main Workspace Column -->
+    <div class="main-column">
+      <header class="topbar">
+        <div class="topbar-left">
+          <button type="button" class="btn-ghost mobile-menu-btn" id="btn-mobile-menu" aria-label="Toggle navigation">
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg>
+          </button>
+          <div class="topbar-titles">
+            <h1 class="view-title" id="topbar-title">Humanizer Studio</h1>
+            <p class="view-subtitle" id="topbar-subtitle">Dual-pane closed-loop eradication with SHA-256 sentence locks and D1–D10 preservation shields.</p>
+          </div>
+        </div>
+        <div class="topbar-right">
+          <span class="badge badge-neutral" id="topbar-neural-pill" title="Offline Neural Oracle status">Zero-ML</span>
+          <div class="active-map-pill hidden" id="topbar-turnitin-pill">
+            <span class="dot-cyan"></span>
+            <span id="topbar-turnitin-text">Turnitin Map Active</span>
+            <button type="button" class="pill-clear" id="btn-clear-turnitin-map" title="Detach Turnitin map">&times;</button>
+          </div>
+          <button type="button" class="btn-secondary btn-sm" id="btn-load-sample">Load Sample</button>
+        </div>
+      </header>
+
+      <main class="content-area">
+        <!-- ============================================================
+             VIEW 1: HUMANIZER STUDIO (100vh Viewport-Fit at 1280x720)
+             ============================================================ -->
+        <section class="studio-view active" id="view-humanizer" aria-label="Humanizer Studio">
+          <!-- Compact 2-Row Control Ribbon -->
+          <div class="control-deck compact-deck card">
+            <div class="control-row-primary">
+              <div class="control-grid compact-grid">
+                <label class="field">
+                  <span class="field-label">Readability</span>
+                  <select id="hum-readability">
+                    <option value="high_school">High School</option>
+                    <option value="university" selected>University</option>
+                    <option value="masters">Masters</option>
+                    <option value="phd">PhD / Research</option>
+                    <option value="journalist">Journalist</option>
+                    <option value="general">General</option>
+                  </select>
+                </label>
+                <label class="field">
+                  <span class="field-label">Purpose</span>
+                  <select id="hum-purpose">
+                    <option value="academic" selected>Academic</option>
+                    <option value="journal_q1">Journal Q1</option>
+                    <option value="thesis">Thesis / Dissertation</option>
+                    <option value="technical_report">Technical Report</option>
+                    <option value="grant">Grant Proposal</option>
+                    <option value="general">General</option>
+                  </select>
+                </label>
+                <label class="field">
+                  <span class="field-label">Strength</span>
+                  <select id="hum-strength">
+                    <option value="light">Light</option>
+                    <option value="balanced">Balanced</option>
+                    <option value="enhanced" selected>Enhanced</option>
+                    <option value="maximum">Maximum</option>
+                  </select>
+                </label>
+                <label class="field">
+                  <span class="field-label">Voice</span>
+                  <select id="hum-voice">
+                    <option value="third_person_strict" selected>Third-Person Strict</option>
+                    <option value="first_person_allowed">First-Person Allowed</option>
+                  </select>
+                </label>
+                <label class="field field-wide">
+                  <span class="field-label">Provider</span>
+                  <select id="hum-provider">
+                    <option value="deterministic_offline">Offline Structural-Lite (No API Key)</option>
+                  </select>
+                </label>
+              </div>
+              <div class="action-buttons primary-cta-group">
+                <button type="button" class="btn-secondary btn-sm" id="btn-hum-scan">Scan AI</button>
+                <button type="button" class="btn-primary btn-sm" id="btn-hum-run">
+                  <span class="btn-label">Humanize</span>
+                </button>
+              </div>
+            </div>
+
+            <div class="control-row-utility">
+              <div class="inline-options compact-options">
+                <label class="inline-num" title="Closed-loop rewrite passes">
+                  <span>Passes</span>
+                  <select id="hum-max-passes">
+                    <option value="1">1</option>
+                    <option value="2" selected>2</option>
+                    <option value="3">3</option>
+                  </select>
+                </label>
+                <label class="inline-num" title="Candidates evaluated per pass">
+                  <span>Cands</span>
+                  <select id="hum-candidates">
+                    <option value="1">1</option>
+                    <option value="2" selected>2</option>
+                    <option value="3">3</option>
+                  </select>
+                </label>
+                <label class="checkbox-micro" title="Save runs automatically to local SQLite history">
+                  <input type="checkbox" id="hum-save-history" checked>
+                  <span>History</span>
+                </label>
+                <label class="checkbox-micro" title="Keep source and output scroll positions synchronized">
+                  <input type="checkbox" id="hum-scroll-sync" checked>
+                  <span>Sync</span>
+                </label>
+
+                <button type="button" class="pill-toggle-btn" id="btn-toggle-locked" aria-expanded="false" title="Manage SHA-256 locked clean sentences">
+                  <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+                  <span>Locks</span>
+                  <span class="badge badge-emerald badge-xs" id="locked-count-badge">0</span>
+                  <span class="drawer-chevron" id="locked-chevron">&#9662;</span>
+                </button>
+
+                <button type="button" class="pill-toggle-btn" id="btn-toggle-handoff" aria-expanded="false" title="Zero-API Chat LLM Handoff (Antigravity / Claude / ChatGPT / Gemini)">
+                  <span>Zero-API Handoff</span>
+                  <span class="badge badge-cobalt badge-xs" id="handoff-status-badge">Prompt</span>
+                </button>
+
+                <button type="button" class="pill-toggle-btn" id="btn-toggle-checkpoints" aria-expanded="false" title="Saved session checkpoints">
+                  <span>Checkpoints</span>
+                  <span class="badge badge-neutral badge-xs" id="checkpoint-count-badge">0</span>
+                </button>
+              </div>
+
+              <!-- Interactive + Pin Term Freeze Chips (GAP-24) -->
+              <div class="freeze-bar" aria-label="Pinned protected terms">
+                <div class="freeze-chips-list" id="hum-freeze-chips"></div>
+                <div class="pin-term-form">
+                  <input type="text" id="hum-pin-term-input" class="pin-term-input" placeholder="+ Pin term (e.g. TRIPOD+AI)" autocomplete="off">
+                  <button type="button" class="btn-ghost btn-xs" id="btn-hum-add-term" title="Pin term verbatim as protected sentinel">Pin</button>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Collapsible Locked Clean Sentences Drawer -->
+          <div class="drawer card hidden" id="locked-drawer">
+            <div class="drawer-body" id="locked-drawer-body">
+              <div class="drawer-help-row">
+                <p class="helper-text"><strong>SHA-256 Verbatim Clean Locks:</strong> Paste clean/WHITE sentences (one per line) or import from Turnitin Studio. Locked sentences are verified byte-for-byte via SHA-256.</p>
+                <div class="action-buttons">
+                  <button type="button" class="btn-ghost btn-xs" id="btn-clear-locked">Clear Locks</button>
+                  <button type="button" class="btn-ghost btn-xs" id="btn-close-locked">Close</button>
+                </div>
+              </div>
+              <textarea id="hum-locked-sentences" rows="3" placeholder="Paste clean sentences to lock verbatim (one sentence per line)..."></textarea>
+            </div>
+          </div>
+
+          <!-- Collapsible Zero-API Chat LLM Handoff Drawer (GAP-28b) -->
+          <div class="drawer card hidden" id="handoff-drawer">
+            <div class="drawer-body" id="handoff-drawer-body">
+              <div class="drawer-help-row">
+                <div class="handoff-head-copy">
+                  <strong>Zero-API Chat LLM Handoff</strong>
+                  <span class="meta-micro" id="handoff-meta-pill">Generate a sentinel-frozen prompt for Claude, ChatGPT, Gemini, or Antigravity — then paste the reply to restore &amp; verify (D1–D10 + Mode B).</span>
+                </div>
+                <div class="action-buttons">
+                  <button type="button" class="btn-secondary btn-xs" id="btn-handoff-prepare">1. Generate Frozen Prompt</button>
+                  <button type="button" class="btn-primary btn-xs" id="btn-handoff-copy" disabled>2. Copy Prompt</button>
+                  <button type="button" class="btn-primary btn-xs" id="btn-handoff-verify" disabled>3. Restore &amp; Verify</button>
+                  <button type="button" class="btn-ghost btn-xs" id="btn-close-handoff">Close</button>
+                </div>
+              </div>
+              <div class="handoff-grid">
+                <div class="handoff-col">
+                  <label class="field-label" for="handoff-prompt-preview">Calibrated Frozen Prompt (Copy to Chat LLM)</label>
+                  <textarea id="handoff-prompt-preview" class="mini-editor handoff-box" readonly placeholder="Click '1. Generate Frozen Prompt' to freeze citations, math, numbers, and pinned terms into ⟦...⟧ sentinels..."></textarea>
+                </div>
+                <div class="handoff-col">
+                  <label class="field-label" for="handoff-reply-input">Paste External LLM Reply (Keep ⟦...⟧ Sentinels Intact)</label>
+                  <textarea id="handoff-reply-input" class="mini-editor handoff-box" placeholder="Paste the chat LLM response here, then click '3. Restore & Verify' for automatic sentinel restoration, D1–D10 checks, Mode B delta, and cobalt-blue diff..."></textarea>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Collapsible Session Checkpoints Drawer (GAP-23) -->
+          <div class="drawer card hidden" id="checkpoints-drawer">
+            <div class="drawer-body" id="checkpoints-drawer-body">
+              <div class="drawer-help-row">
+                <p class="helper-text"><strong>Session Checkpoints:</strong> Snapshot and restore verified draft states during your editorial session.</p>
+                <button type="button" class="btn-ghost btn-xs" id="btn-close-checkpoints">Close</button>
+              </div>
+              <div id="checkpoints-list" class="checkpoints-list">
+                <div class="empty-state-sm">No checkpoints saved yet. Click "Checkpoint" on any humanized draft.</div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Dual-Pane Resizable Synced Workspace -->
+          <div class="dual-pane resizable-split" id="hum-dual-pane">
+            <!-- Left Pane: Input Editor -->
+            <div class="pane card" id="hum-input-pane">
+              <div class="pane-header">
+                <div class="pane-title-group">
+                  <h2 class="pane-title">Source Draft</h2>
+                  <span class="counter-meta" id="hum-input-counters">0w &middot; 0s</span>
+                  <span class="badge badge-cobalt badge-xs hidden" id="hum-docx-badge" title="Round-trip .docx source loaded for formatting-preserving export">
+                    <span id="hum-docx-name">doc.docx</span>
+                    <button type="button" class="pill-clear" id="btn-clear-docx" title="Detach base .docx">&times;</button>
+                  </span>
+                </div>
+                <div class="pane-tools">
+                  <button type="button" class="btn-ghost btn-xs" id="btn-hum-pin-selection" title="Pin currently highlighted text as a protected term">Pin Sel.</button>
+                  <label class="btn-ghost btn-xs file-trigger" title="Import .tex, .md, .txt, or .docx file">
+                    <span>Import</span>
+                    <input type="file" id="hum-file-input" accept=".tex,.md,.txt,.docx" hidden>
+                  </label>
+                  <button type="button" class="btn-ghost btn-xs" id="btn-hum-clear">Clear</button>
+                </div>
+              </div>
+              <div class="drop-wrapper" id="hum-dropzone">
+                <textarea id="hum-input" class="editor-area" spellcheck="true" placeholder="Paste academic prose, LaTeX (\cite{...}, $...$), or Markdown here — or drag and drop a .tex / .md / .txt / .docx manuscript..."></textarea>
+                <div class="drop-overlay hidden" id="hum-drop-overlay">Drop .tex, .md, .txt, or .docx manuscript to load</div>
+              </div>
+            </div>
+
+            <!-- Draggable Column Split Handle (GAP-20) -->
+            <div class="split-resizer" id="hum-split-resizer" role="separator" aria-orientation="vertical" aria-label="Resize source and output columns" tabindex="0" title="Drag to resize columns (double-click to reset 50/50)">
+              <span class="resizer-grip" aria-hidden="true"></span>
+            </div>
+
+            <!-- Right Pane: Output with Cobalt-Blue Diff, Draft Switcher & Click-to-Rewrite -->
+            <div class="pane card" id="hum-output-pane">
+              <div class="pane-header">
+                <div class="pane-title-group">
+                  <h2 class="pane-title">Humanized Output</h2>
+                  <div class="segmented" role="group" aria-label="Output display mode">
+                    <button type="button" class="seg-btn active" id="btn-mode-diff" data-outmode="diff">Diff</button>
+                    <button type="button" class="seg-btn" id="btn-mode-clean" data-outmode="clean">Clean / Click</button>
+                  </div>
+                  <div class="draft-switcher hidden" id="hum-draft-switcher" role="group" aria-label="Multi-draft switcher"></div>
+                </div>
+                <div class="pane-tools">
+                  <label class="checkbox-micro" id="wrap-show-deletions" title="Show removed tokens with subtle strikethrough">
+                    <input type="checkbox" id="hum-show-deletions">
+                    <span>Del</span>
+                  </label>
+                  <button type="button" class="btn-ghost btn-xs" id="btn-hum-save-checkpoint" disabled title="Save current output as a session checkpoint">Save</button>
+                  <button type="button" class="btn-ghost btn-xs" id="btn-hum-rerun" disabled title="Run an additional closed-loop pass">Re-run</button>
+                  <button type="button" class="btn-ghost btn-xs" id="btn-hum-copy" disabled>Copy</button>
+                  <div class="export-menu">
+                    <button type="button" class="btn-ghost btn-xs" id="btn-hum-export-txt" disabled>.txt</button>
+                    <button type="button" class="btn-ghost btn-xs" id="btn-hum-export-tex" disabled>.tex</button>
+                    <button type="button" class="btn-ghost btn-xs" id="btn-hum-export-docx" disabled title="Export clean or formatting-preserving Word .docx">.docx</button>
+                    <button type="button" class="btn-ghost btn-xs" id="btn-hum-export-json" disabled>Receipt</button>
+                  </div>
+                </div>
+              </div>
+              <div class="output-pane-body">
+                <div class="output-area" id="hum-output" tabindex="0" aria-live="polite">
+                  <div class="empty-state">
+                    <p class="empty-lead">Humanized output appears here with cobalt-blue inline phrase diffing &amp; multi-draft switching.</p>
+                    <p class="empty-sub">Switch to <strong>Clean / Click</strong> mode to hover-sync or click any sentence for 1–3 verified alternative phrasings.</p>
+                  </div>
+                </div>
+
+                <!-- Inline Click-to-Rewrite Single Sentence Popover (GAP-25) -->
+                <div class="sent-popover hidden" id="sent-rewrite-popover" role="dialog" aria-label="Rewrite single sentence">
+                  <div class="sent-pop-head">
+                    <strong id="sent-pop-title">Rewrite Sentence</strong>
+                    <button type="button" class="btn-ghost btn-xs" id="btn-sent-pop-close" aria-label="Close popover">&times;</button>
+                  </div>
+                  <div class="sent-pop-orig" id="sent-pop-orig"></div>
+                  <div class="meta-micro sent-pop-status" id="sent-pop-status"></div>
+                  <div class="sent-pop-alts" id="sent-pop-alts"></div>
+                  <div class="sent-pop-footer">
+                    <button type="button" class="btn-secondary btn-xs" id="btn-sent-pop-regen">Rewrite this sentence</button>
+                    <div class="action-buttons">
+                      <button type="button" class="btn-ghost btn-xs" id="btn-sent-pop-lock" title="Lock this sentence verbatim via SHA-256">Lock SHA-256</button>
+                      <button type="button" class="btn-ghost btn-xs" id="btn-sent-pop-restore" title="Restore original source sentence">Restore Orig</button>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Compact Collapsible Preservation & Risk Telemetry Bar (GAP-20, GAP-22) -->
+          <div class="telemetry-bar compact-telemetry card" id="hum-telemetry">
+            <div class="telemetry-row">
+              <div class="telemetry-metric metric-gauge">
+                <div class="risk-delta-line">
+                  <span class="metric-kicker inline-kicker">Mode B Risk</span>
+                  <span class="mono-num" id="tel-before-score">--</span>
+                  <span class="arrow-sep">&rarr;</span>
+                  <span class="mono-num strong" id="tel-after-score">--</span>
+                  <span class="badge badge-neutral" id="tel-risk-delta">Delta --</span>
+                </div>
+                <div class="mini-dual-bar">
+                  <div class="mini-bar-track">
+                    <div class="mini-bar-before" id="tel-bar-before"></div>
+                    <div class="mini-bar-after" id="tel-bar-after"></div>
+                  </div>
+                </div>
+              </div>
+
+              <div class="telemetry-pills">
+                <span class="badge badge-neutral" id="tel-spin-pill" title="Turnitin Purple-Spin Guard">Spin: Standby</span>
+                <span class="badge badge-neutral" id="tel-d10-pill" title="D1-D10 Deterministic Preservation Shield">D1–D10: Standby</span>
+                <span class="badge badge-neutral" id="tel-lock-pill" title="SHA-256 Clean Sentence Locks">Locks: 0</span>
+                <span class="badge badge-neutral" id="tel-token-pill" title="Frozen Protected Sentinels">0 frozen</span>
+                <span class="badge badge-neutral" id="tel-spans-pill" title="Eradicated / Flagged Spans">0 / 0 spans</span>
+                <span class="badge badge-neutral" id="tel-checkpoint-pill" title="Drafts and session checkpoints">0 drafts &middot; 0 ckpt</span>
+                <button type="button" class="btn-ghost btn-xs" id="btn-toggle-telemetry-details" aria-expanded="false">Details &#9662;</button>
+              </div>
+            </div>
+
+            <div class="telemetry-details hidden" id="hum-telemetry-details">
+              <div class="span-details-strip hidden" id="hum-span-details"></div>
+              <div class="proxy-notice" id="hum-proxy-notice">
+                <strong>Offline Proxy Notice:</strong> Local Mode B risk scores are empirically calibrated offline risk indicators, not official Turnitin AI Writing clearance. Submitting the compiled manuscript to institutional Turnitin remains the sole definitive check.
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- ============================================================
+             VIEW 2: AI DETECTOR (Walter-Surpassing: % Human Ring + Ranked Jumps)
+             ============================================================ -->
+        <section class="studio-view" id="view-detector" aria-label="AI Detector">
+          <div class="card detector-input-card">
+            <div class="pane-header">
+              <div class="pane-title-group">
+                <h2 class="pane-title">Manuscript &amp; Passage Scanner</h2>
+                <span class="counter-meta" id="det-input-counters">0 words &middot; 0 sentences</span>
+                <span class="badge badge-neutral" id="det-neural-pill" title="Offline local neural oracle status">Zero-ML (13f)</span>
+              </div>
+              <div class="pane-tools">
+                <label class="btn-ghost btn-xs file-trigger" title="Upload .tex, .md, .txt, or .docx file to scan">
+                  <span>Import File</span>
+                  <input type="file" id="det-file-input" accept=".tex,.md,.txt,.docx" hidden>
+                </label>
+                <div class="segmented" role="group" aria-label="Detector engine mode">
+                  <button type="button" class="seg-btn active" data-detmode="zero_ml" id="btn-det-zeroml">Zero-ML (13f)</button>
+                  <button type="button" class="seg-btn" data-detmode="hybrid" id="btn-det-hybrid">Hybrid (&le;25% ML)</button>
+                </div>
+                <label class="inline-num" title="Paragraph flagging risk threshold">
+                  <span>Thr</span>
+                  <input type="number" id="det-threshold" min="0.10" max="0.90" step="0.02" value="0.42">
+                </label>
+                <label class="checkbox-pill">
+                  <input type="checkbox" id="det-save-history">
+                  <span>History</span>
+                </label>
+                <button type="button" class="btn-primary btn-sm" id="btn-det-run"><span class="btn-label">Scan for AI</span></button>
+                <button type="button" class="btn-secondary btn-sm" id="btn-det-humanize-now" disabled title="Send to Humanizer, lock clean sentences, and humanize flagged spans immediately">Humanize Flagged Spans</button>
+              </div>
+            </div>
+            <textarea id="det-input" class="editor-area compact-editor" placeholder="Paste draft prose, LaTeX, or Markdown — or import a .tex / .md / .txt / .docx manuscript for sentence-level AI risk analysis..."></textarea>
+          </div>
+
+          <div class="detector-results-grid" id="det-results">
+            <!-- Hero "% Human-Like" Ring & Confidence Summary -->
+            <div class="card det-summary-card">
+              <div class="ring-wrap">
+                <svg class="risk-ring" viewBox="0 0 140 140" width="152" height="152" aria-label="Human-like prose score meter">
+                  <circle class="ring-track" cx="70" cy="70" r="56" stroke-width="11" fill="none"/>
+                  <circle class="ring-progress" id="det-ring-circle" cx="70" cy="70" r="56" stroke-width="11" fill="none" stroke-dasharray="351.86" stroke-dashoffset="351.86" transform="rotate(-90 70 70)"/>
+                </svg>
+                <div class="ring-center">
+                  <div class="ring-score" id="det-human-ring-val">--%</div>
+                  <div class="ring-caption">Human-Like</div>
+                </div>
+              </div>
+              <div class="det-verdict-stack">
+                <span class="badge badge-neutral badge-lg" id="det-verdict-badge">Not Scanned</span>
+                <p class="confidence-summary" id="det-confidence-summary">Run a scan to evaluate calibrated Mode B human-likeness, sentence-level drivers, and Purple-Spin alerts.</p>
+                <div class="det-sub-stats">
+                  <span>AI Risk Score: <strong id="det-score-val">--</strong> / 100</span>
+                  <span>Human Probability: <strong id="det-human-val">--</strong></span>
+                  <span>Flagged Paragraphs: <strong id="det-flagged-val">--</strong></span>
+                  <span>Engine: <strong id="det-engine-val">--</strong></span>
+                </div>
+                <button type="button" class="btn-primary btn-sm" id="btn-det-send-humanizer" disabled>Load &amp; Lock Clean Spans in Humanizer</button>
+              </div>
+            </div>
+
+            <!-- Per-Feature Horizontal Telemetry Bars -->
+            <div class="card det-features-card">
+              <div class="card-section-header">
+                <h3>Calibrated Stylometric &amp; Spin Telemetry</h3>
+                <span class="meta-micro">Target scholarly bands highlighted</span>
+              </div>
+              <div class="feature-bars" id="det-feature-bars">
+                <div class="empty-state-sm">Run a scan to inspect uniq_cont, MTLD, func_share, CV, Kobak, and QuillBot spin signals.</div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Ranked Most-AI & Most-Human Sentence Cards with "Show in Text" Jump (GAP-26) -->
+          <div class="sent-rank-grid hidden" id="det-sent-rank-grid">
+            <div class="card sent-rank-panel">
+              <div class="card-section-header">
+                <h3>Your Most AI Sentences</h3>
+                <span class="badge badge-cyan">Highest Risk</span>
+              </div>
+              <div id="det-most-ai-list" class="sent-rank-list"></div>
+            </div>
+            <div class="card sent-rank-panel">
+              <div class="card-section-header">
+                <h3>Your Most Human Sentences</h3>
+                <span class="badge badge-emerald">Most Authentic</span>
+              </div>
+              <div id="det-most-human-list" class="sent-rank-list"></div>
+            </div>
+          </div>
+
+          <!-- Annotated Sentence & Paragraph Risk Breakdown -->
+          <div class="card det-breakdown-card">
+            <div class="card-section-header">
+              <h3>Annotated Text &amp; Paragraph Risk Breakdown</h3>
+              <div class="legend-pills">
+                <span class="legend-chip chip-clean">Clean / Human</span>
+                <span class="legend-chip chip-amber">Borderline</span>
+                <span class="legend-chip chip-cyan">Cyan AI Risk</span>
+                <span class="legend-chip chip-purple">Purple Spin</span>
+              </div>
+            </div>
+            <div id="det-paragraph-list" class="paragraph-breakdown">
+              <div class="empty-state-sm">Annotated sentences, top risk drivers, and calibrated rewrite prescriptions (`OP-1`–`OP-7`) appear here after scanning.</div>
+            </div>
+            <div class="proxy-notice" id="det-proxy-notice">
+              <strong>Offline Proxy Notice:</strong> Local Mode B risk scores are empirically calibrated offline risk indicators, not official Turnitin AI Writing clearance.
+            </div>
+          </div>
+        </section>
+
+        <!-- ============================================================
+             VIEW 3: TURNITIN REPORT STUDIO
+             ============================================================ -->
+        <section class="studio-view" id="view-turnitin" aria-label="Turnitin Report Studio">
+          <div class="turnitin-top-grid">
+            <div class="card">
+              <div class="card-section-header">
+                <h3>1. Upload Turnitin Report</h3>
+                <button type="button" class="btn-ghost btn-xs" id="btn-tii-demo">Load Demo JSON Map</button>
+              </div>
+              <div class="upload-dropzone" id="tii-dropzone" tabindex="0">
+                <svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+                <p class="drop-title">Drop Turnitin AI PDF, Similarity PDF, JSON, or Markdown map</p>
+                <p class="drop-sub">Auto-detects AI_V2_DUAL (Cyan + Purple), AI_V3_UNIFIED, SIM_MODERN, and SIM_CLASSIC (&le;25 MB)</p>
+                <label class="btn-secondary btn-sm file-trigger">
+                  <span>Choose File</span>
+                  <input type="file" id="tii-file-input" accept=".pdf,.json,.md,.txt" hidden>
+                </label>
+                <div class="selected-file-label hidden" id="tii-file-label"></div>
+              </div>
+            </div>
+
+            <div class="card">
+              <div class="card-section-header">
+                <h3>2. Optional Source Manuscript Alignment</h3>
+                <label class="btn-ghost btn-xs file-trigger">
+                  <span>Load .tex/.md/.txt/.docx</span>
+                  <input type="file" id="tii-source-file" accept=".tex,.md,.txt,.docx" hidden>
+                </label>
+              </div>
+              <textarea id="tii-source-text" class="editor-area mini-editor" placeholder="Optional: paste your original .tex / .md / .txt / .docx manuscript to align Turnitin PDF highlights monotonically back onto exact source sentences with SHA-256 clean locks..."></textarea>
+              <div class="card-footer-actions">
+                <label class="checkbox-pill">
+                  <input type="checkbox" id="tii-save-history">
+                  <span>Save Summary to History</span>
+                </label>
+                <button type="button" class="btn-primary btn-sm" id="btn-tii-ingest" disabled><span class="btn-label">Ingest Turnitin Report</span></button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Ingestion Summary Banner & KPI Cards -->
+          <div class="card hidden" id="tii-results-card">
+            <div class="tii-results-header">
+              <div>
+                <div class="tii-format-line">
+                  <span class="badge badge-cobalt" id="tii-format-badge">FORMAT</span>
+                  <span class="meta-micro" id="tii-meta-line"></span>
+                </div>
+                <div class="alert-banner hidden" id="tii-warning-banner"></div>
+              </div>
+              <button type="button" class="btn-primary btn-sm" id="btn-tii-load-humanizer">Load Locked + Flagged Spans into Humanizer</button>
+            </div>
+
+            <div class="kpi-grid-4">
+              <div class="kpi-card kpi-cyan">
+                <div class="kpi-label">Cyan (AI-Generated)</div>
+                <div class="kpi-val" id="tii-cnt-cyan">0</div>
+              </div>
+              <div class="kpi-card kpi-purple">
+                <div class="kpi-label">Purple (AI-Paraphrased)</div>
+                <div class="kpi-val" id="tii-cnt-purple">0</div>
+              </div>
+              <div class="kpi-card kpi-crimson">
+                <div class="kpi-label">Similarity Match</div>
+                <div class="kpi-val" id="tii-cnt-sim">0</div>
+              </div>
+              <div class="kpi-card kpi-emerald">
+                <div class="kpi-label">LOCKED_WHITE (SHA-256)</div>
+                <div class="kpi-val" id="tii-cnt-white">0</div>
+              </div>
+            </div>
+
+            <div class="filter-bar">
+              <div class="segmented" id="tii-filter-group">
+                <button type="button" class="seg-btn active" data-tiifilter="ALL">All</button>
+                <button type="button" class="seg-btn" data-tiifilter="CYAN">Cyan</button>
+                <button type="button" class="seg-btn" data-tiifilter="PURPLE">Purple</button>
+                <button type="button" class="seg-btn" data-tiifilter="SIMILARITY">Similarity</button>
+                <button type="button" class="seg-btn" data-tiifilter="WHITE">Locked White</button>
+              </div>
+              <span class="meta-micro" id="tii-filter-count">0 sentences shown</span>
+            </div>
+
+            <div id="tii-sentence-list" class="tii-sentence-list"></div>
+          </div>
+        </section>
+
+        <!-- ============================================================
+             VIEW 4: GRAMMAR & STYLE CHECKER (1-Click Apply Fix + Undo)
+             ============================================================ -->
+        <section class="studio-view" id="view-grammar" aria-label="Grammar and Style Checker">
+          <div class="card">
+            <div class="pane-header">
+              <div class="pane-title-group">
+                <h2 class="pane-title">Academic Grammar, Register &amp; LaTeX Linter</h2>
+              </div>
+              <div class="pane-tools">
+                <label class="btn-ghost btn-xs file-trigger" title="Upload .tex, .md, .txt, or .docx file">
+                  <span>Import File</span>
+                  <input type="file" id="gram-file-input" accept=".tex,.md,.txt,.docx" hidden>
+                </label>
+                <select id="gram-voice">
+                  <option value="third_person_strict" selected>Third-Person Strict</option>
+                  <option value="first_person_allowed">First-Person Allowed</option>
+                </select>
+                <select id="gram-spelling">
+                  <option value="auto" selected>Spelling: Auto</option>
+                  <option value="us">US English</option>
+                  <option value="uk">UK English</option>
+                </select>
+                <button type="button" class="btn-secondary btn-sm" id="btn-gram-fix-all" disabled title="Deterministically apply all safe sentinel-shielded fixes">Apply All Safe Fixes</button>
+                <button type="button" class="btn-ghost btn-sm" id="btn-gram-undo" disabled title="Undo the last applied grammar fix">Undo</button>
+                <button type="button" class="btn-ghost btn-sm" id="btn-gram-send-hum" title="Send text to Humanizer Studio">To Humanizer</button>
+                <button type="button" class="btn-primary btn-sm" id="btn-gram-run"><span class="btn-label">Check Grammar</span></button>
+              </div>
+            </div>
+            <div class="grammar-split">
+              <div>
+                <div class="sub-label">Input Manuscript</div>
+                <textarea id="gram-input" class="editor-area compact-editor" placeholder="Paste academic prose to inspect Title-Case explosions, UK/US drift, repeated words, contractions, run-ons, unclosed LaTeX math/braces, Kobak/hype words, and pronoun register..."></textarea>
+              </div>
+              <div>
+                <div class="sub-label">Inline Highlighted Issues</div>
+                <div id="gram-preview" class="output-area compact-output">
+                  <div class="empty-state-sm">Run the checker to highlight flagged spans inline and unlock 1-click safe auto-fixes.</div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="grammar-stats-strip card hidden" id="gram-stats-strip"></div>
+          <div id="gram-issues-groups" class="issues-groups"></div>
+        </section>
+
+        <!-- ============================================================
+             VIEW 5: ORIGINALITY / SIMILARITY GUARD
+             ============================================================ -->
+        <section class="studio-view" id="view-similarity" aria-label="Originality and Similarity Guard">
+          <div class="sim-grid">
+            <div class="card">
+              <div class="pane-header">
+                <div class="pane-title-group">
+                  <h2 class="pane-title">Draft Passage</h2>
+                </div>
+                <div class="pane-tools">
+                  <label class="btn-ghost btn-xs file-trigger" title="Upload draft .tex, .md, .txt, or .docx file">
+                    <span>Import Draft</span>
+                    <input type="file" id="sim-draft-file" accept=".tex,.md,.txt,.docx" hidden>
+                  </label>
+                  <label class="inline-num">
+                    <span>Shingle</span>
+                    <select id="sim-shingle">
+                      <option value="4">4-gram</option>
+                      <option value="5" selected>5-gram</option>
+                      <option value="6">6-gram</option>
+                      <option value="7">7-gram</option>
+                    </select>
+                  </label>
+                  <button type="button" class="btn-primary btn-sm" id="btn-sim-run"><span class="btn-label">Check Originality</span></button>
+                </div>
+              </div>
+              <textarea id="sim-draft" class="editor-area compact-editor" placeholder="Paste your draft passage to compare against reference texts and/or an active Turnitin Similarity map..."></textarea>
+            </div>
+
+            <div class="card">
+              <div class="pane-header">
+                <div class="pane-title-group">
+                  <h2 class="pane-title">Reference Texts</h2>
+                </div>
+                <div class="pane-tools">
+                  <button type="button" class="btn-secondary btn-xs" id="btn-sim-add-ref">+ Add Reference</button>
+                </div>
+              </div>
+              <div id="sim-refs-container" class="refs-stack"></div>
+            </div>
+          </div>
+
+          <div class="card hidden" id="sim-results-card">
+            <div class="sim-score-bar">
+              <div class="sim-kpi">
+                <span class="metric-kicker">Originality Score</span>
+                <div class="sim-big-num" id="sim-orig-score">--</div>
+              </div>
+              <div class="sim-kpi">
+                <span class="metric-kicker">Matched Overlap</span>
+                <div class="sim-big-num" id="sim-pct-score">--</div>
+              </div>
+              <div class="sim-warning-box hidden" id="sim-warning-box"></div>
+            </div>
+            <div class="sim-results-split">
+              <div>
+                <h3 class="sub-heading">Draft with Matched N-Gram Highlights</h3>
+                <div id="sim-highlighted-draft" class="output-area compact-output"></div>
+              </div>
+              <div>
+                <h3 class="sub-heading">Per-Reference Attribution &amp; Matched Spans</h3>
+                <div id="sim-ref-scores" class="ref-scores-list"></div>
+                <div id="sim-matched-spans" class="matched-spans-list"></div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- ============================================================
+             VIEW 6: BATCH QUEUE
+             ============================================================ -->
+        <section class="studio-view" id="view-batch" aria-label="Batch Queue">
+          <div class="card">
+            <div class="control-grid">
+              <label class="field">
+                <span class="field-label">Input Format</span>
+                <select id="batch-format">
+                  <option value="delimiter" selected>Paragraphs separated by ---</option>
+                  <option value="json">JSON Array [{"id", "text"}]</option>
+                </select>
+              </label>
+              <label class="field">
+                <span class="field-label">Operation</span>
+                <select id="batch-op">
+                  <option value="humanize" selected>Humanize</option>
+                  <option value="detect">AI Detect</option>
+                  <option value="grammar">Grammar &amp; Style</option>
+                </select>
+              </label>
+              <label class="field">
+                <span class="field-label">Provider (Humanize)</span>
+                <select id="batch-provider">
+                  <option value="deterministic_offline">Offline Structural-Lite</option>
+                </select>
+              </label>
+              <label class="field">
+                <span class="field-label">Strength</span>
+                <select id="batch-strength">
+                  <option value="light">Light</option>
+                  <option value="balanced">Balanced</option>
+                  <option value="enhanced" selected>Enhanced</option>
+                  <option value="maximum">Maximum</option>
+                </select>
+              </label>
+              <label class="field">
+                <span class="field-label">Workers</span>
+                <select id="batch-workers">
+                  <option value="1">1</option>
+                  <option value="2">2</option>
+                  <option value="4" selected>4</option>
+                </select>
+              </label>
+            </div>
+
+            <textarea id="batch-input" class="editor-area compact-editor" placeholder="Paste multiple sections separated by a line containing --- (or switch to JSON Array mode)..."></textarea>
+
+            <div class="card-footer-actions">
+              <span class="meta-micro" id="batch-parsed-count">0 items queued</span>
+              <div class="action-buttons">
+                <button type="button" class="btn-secondary btn-sm" id="btn-batch-download" disabled>Download JSON Report</button>
+                <button type="button" class="btn-primary btn-sm" id="btn-batch-run"><span class="btn-label">Run Batch Queue</span></button>
+              </div>
+            </div>
+          </div>
+
+          <div class="card hidden" id="batch-results-card">
+            <div class="batch-summary-bar" id="batch-summary-bar"></div>
+            <div id="batch-results-list" class="batch-results-list"></div>
+          </div>
+        </section>
+
+        <!-- ============================================================
+             VIEW 7: HISTORY & PROVIDER SETTINGS
+             ============================================================ -->
+        <section class="studio-view" id="view-history" aria-label="Documents History and Provider Settings">
+          <div class="history-settings-grid">
+            <!-- SQLite History Panel -->
+            <div class="card">
+              <div class="pane-header">
+                <div class="pane-title-group">
+                  <h2 class="pane-title">Local Documents &amp; History</h2>
+                  <span class="meta-micro" id="hist-count-label">0 entries</span>
+                </div>
+                <div class="pane-tools">
+                  <button type="button" class="btn-ghost btn-xs" id="btn-hist-refresh">Refresh</button>
+                </div>
+              </div>
+              <div class="history-toolbar">
+                <input type="search" id="hist-search" placeholder="Search titles, input text, or outputs...">
+                <select id="hist-tool-filter">
+                  <option value="">All Tools</option>
+                  <option value="humanize">Humanize</option>
+                  <option value="detect">Detect</option>
+                  <option value="grammar">Grammar</option>
+                  <option value="similarity">Similarity</option>
+                  <option value="turnitin">Turnitin</option>
+                  <option value="batch">Batch</option>
+                </select>
+                <label class="checkbox-pill">
+                  <input type="checkbox" id="hist-pinned-only">
+                  <span>Pinned Only</span>
+                </label>
+              </div>
+              <div id="hist-list" class="history-list">
+                <div class="empty-state-sm">Saved runs from SQLite history will appear here.</div>
+              </div>
+            </div>
+
+            <!-- Provider Status, Neural Oracle Status & Session-Only Overrides -->
+            <div class="card">
+              <div class="pane-header">
+                <div class="pane-title-group">
+                  <h2 class="pane-title">Provider Backends &amp; Session Keys</h2>
+                </div>
+                <button type="button" class="btn-ghost btn-xs" id="btn-providers-refresh">Refresh Status</button>
+              </div>
+              <div class="security-note">
+                <strong>Session-Memory Only:</strong> Custom API keys entered below remain strictly in browser RAM for this tab and are transmitted only to localhost during active rewrite requests. They are never saved to localStorage, cookies, SQLite history, or server logs.
+              </div>
+              <div class="neural-status-card" id="neural-oracle-card">
+                <div class="provider-card-head">
+                  <span class="provider-name">Offline Neural Oracle (&le;25% Hybrid Blend)</span>
+                  <span class="badge badge-neutral" id="cfg-neural-badge">Checking...</span>
+                </div>
+                <div class="provider-notes" id="cfg-neural-reason">Probing local offline cache readiness...</div>
+              </div>
+              <div id="providers-cards" class="providers-grid"></div>
+
+              <div class="session-config-box">
+                <h3 class="sub-heading">Session Provider Override</h3>
+                <div class="session-form-grid">
+                  <label class="field">
+                    <span class="field-label">Target Provider</span>
+                    <select id="cfg-provider"></select>
+                  </label>
+                  <label class="field">
+                    <span class="field-label">Model Override (optional)</span>
+                    <input type="text" id="cfg-model" placeholder="e.g. llama3.1:8b, gemini-2.5-flash, gpt-4o-mini">
+                  </label>
+                  <label class="field">
+                    <span class="field-label">Base URL (Ollama / OpenAI-Compat)</span>
+                    <input type="url" id="cfg-base-url" placeholder="e.g. http://127.0.0.1:11434">
+                  </label>
+                  <label class="field">
+                    <span class="field-label">Session API Key (RAM only)</span>
+                    <input type="password" id="cfg-api-key" autocomplete="off" placeholder="Optional — leave blank to use server env var">
+                  </label>
+                </div>
+                <div class="card-footer-actions">
+                  <span class="meta-micro" id="cfg-active-summary">Using server environment defaults</span>
+                  <div class="action-buttons">
+                    <button type="button" class="btn-ghost btn-xs" id="btn-cfg-clear">Clear Session Overrides</button>
+                    <button type="button" class="btn-secondary btn-sm" id="btn-cfg-apply">Apply to Session</button>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+      </main>
+    </div>
+  </div>
+
+  <!-- Toast Host -->
+  <div class="toast-stack" id="toast-stack" aria-live="polite" aria-atomic="true"></div>
+
+  <script src="/static/app.js"></script>
+</body>
+</html>

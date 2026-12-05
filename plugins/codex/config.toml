@@ -1,0 +1,12 @@
+# Academic Prose Humanizer v3.0 — OpenAI Codex Configuration Snippet
+# Installed cleanly into ~/.codex/config.toml (or <project>/.codex/config.toml)
+# by `python scripts/install_addon.py --target codex`
+
+[mcp_servers.academic_prose_humanizer]
+command = "python"
+args = ["-B", "-m", "prose_humanizer", "mcp-serve"]
+startup_timeout_sec = 20
+tool_timeout_sec = 120
+
+[mcp_servers.academic_prose_humanizer.env]
+PYTHONDONTWRITEBYTECODE = "1"

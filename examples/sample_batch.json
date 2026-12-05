@@ -1,0 +1,25 @@
+{
+  "operation": "humanize",
+  "defaults": {
+    "provider": "deterministic_offline",
+    "readability": "phd",
+    "purpose": "journal_q1",
+    "strength": "enhanced",
+    "voice_policy": "third_person_strict",
+    "max_passes": 2
+  },
+  "items": [
+    {
+      "id": "clinical_triage_span",
+      "text": "It is worth noting that this study delves into a data-driven framework leveraging TRIPOD+AI and HL7 FHIR to seamlessly bolster transparent reporting (AUROC = 0.914, p < 0.01)."
+    },
+    {
+      "id": "purple_spin_recovery",
+      "text": "In order to optimise cross-site reproducibility, a core feature of the audit pipeline is zero-PHI evaluation across local DICOM-SR archives, underscoring consistent calibration behaviour across 5 hospitals."
+    },
+    {
+      "id": "latex_math_protection",
+      "text": "Moreover, the estimator utilizes regularized kernel projections to maintain numerical error bounded by $\\le 10^{-10}$ and sensitivity within $<0.98$ of the baseline \\cite{patel2023multicenter}, demonstrating stable performance across all folds."
+    }
+  ]
+}

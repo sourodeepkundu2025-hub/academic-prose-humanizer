@@ -1,0 +1,81 @@
+[build-system]
+requires = ["setuptools>=68.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "academic-prose-humanizer"
+version = "3.0.0"
+description = "Cross-platform, contract-driven, event-driven LLM add-on harness for Antigravity, Claude Code, OpenAI Codex, Cursor, and GitHub Copilot — pairing 5 declarative TOML contracts, 9 lifecycle events, 4 portable AgentSkills, 5 dual-format editorial agents, fail-closed executable hooks, and a 21-tool local stdio MCP server with an 18-command companion CLI, 6-operator air-gapped structural decompressor, D1-D10 zero-corruption shield, SHA-256 clean-sentence locks, and optional 22-route Local Web Studio."
+readme = "README.md"
+requires-python = ">=3.10"
+license = { text = "MIT" }
+authors = [{ name = "Sourodeep Kundu" }]
+keywords = [
+    "academic-writing",
+    "latex",
+    "prose-humanizer",
+    "turnitin",
+    "stylometry",
+    "scholarly-editing",
+    "mcp-server",
+    "llm-harness",
+    "agent-skills",
+    "claude-code",
+    "openai-codex",
+    "cursor",
+    "antigravity",
+    "local-llm",
+    "ollama",
+]
+classifiers = [
+    "Development Status :: 5 - Production/Stable",
+    "Environment :: Console",
+    "Environment :: Web Environment",
+    "Intended Audience :: Science/Research",
+    "Intended Audience :: Education",
+    "Intended Audience :: Developers",
+    "License :: OSI Approved :: MIT License",
+    "Operating System :: OS Independent",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Topic :: Scientific/Engineering",
+    "Topic :: Text Processing :: Linguistic",
+    "Topic :: Text Processing :: Markup :: LaTeX",
+]
+# Pure Python standard library core — zero mandatory third-party dependencies.
+dependencies = []
+
+[project.optional-dependencies]
+pdf = ["pymupdf>=1.24.0"]
+neural = ["torch>=2.2.0", "transformers>=4.40.0", "numpy>=1.24.0"]
+all = [
+    "pymupdf>=1.24.0",
+    "torch>=2.2.0",
+    "transformers>=4.40.0",
+    "numpy>=1.24.0",
+]
+dev = [
+    "pytest>=8.0.0",
+    "ruff>=0.6.0",
+    "build>=1.2.0",
+]
+
+[project.scripts]
+prose-humanize = "prose_humanizer.cli:main"
+
+[project.urls]
+Homepage = "https://github.com/academic-prose-humanizer/academic-prose-humanizer"
+Repository = "https://github.com/academic-prose-humanizer/academic-prose-humanizer"
+Documentation = "https://github.com/academic-prose-humanizer/academic-prose-humanizer/tree/main/docs"
+Issues = "https://github.com/academic-prose-humanizer/academic-prose-humanizer/issues"
+
+[tool.setuptools]
+package-dir = { "" = "src" }
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+prose_humanizer = ["data/*.json", "data/contracts/*.toml", "web/*"]

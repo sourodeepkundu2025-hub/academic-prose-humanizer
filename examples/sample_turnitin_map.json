@@ -1,0 +1,96 @@
+{
+  "schema_version": "synthetic_turnitin_flag_map_v1",
+  "description": "Public-safe synthetic Mode A Turnitin flag map aligned to examples/sample_paper.tex (contains LOCKED_WHITE, CYAN, and PURPLE sentences).",
+  "sentences": [
+    {
+      "sentence_id": "T0001",
+      "plain_text": "Multi-site diagnostic triage pipelines require calibrated uncertainty bounds alongside auditable clinical reporting interfaces.",
+      "cyan_pct": 0.0,
+      "purple_pct": 0.0,
+      "similarity_pct": 0.0,
+      "label": "WHITE",
+      "lock_status": "LOCKED_CLEAN"
+    },
+    {
+      "sentence_id": "T0002",
+      "plain_text": "In this synthetic demonstration manuscript, clean author-written sentences remain cryptographically locked while flagged telegraphic and paraphraser-spun spans are revised without altering citations, equations, inequalities, or reporting standards.",
+      "cyan_pct": 0.0,
+      "purple_pct": 0.0,
+      "similarity_pct": 0.0,
+      "label": "WHITE",
+      "lock_status": "LOCKED_CLEAN"
+    },
+    {
+      "sentence_id": "T0003",
+      "plain_text": "Hospital imaging consortia increasingly evaluate risk-stratification models across heterogeneous scanners where post-hoc temperature scaling must satisfy strict calibration tolerances.",
+      "cyan_pct": 0.0,
+      "purple_pct": 0.0,
+      "similarity_pct": 0.0,
+      "label": "WHITE",
+      "lock_status": "LOCKED_CLEAN"
+    },
+    {
+      "sentence_id": "T0004",
+      "plain_text": "Across five participating institutions, baseline audit traces recorded an expected calibration error of 0.031 ± 0.004 while keeping site-level sensitivity within <0.98 of the reference operating point.",
+      "cyan_pct": 0.0,
+      "purple_pct": 0.0,
+      "similarity_pct": 0.0,
+      "label": "WHITE",
+      "lock_status": "LOCKED_CLEAN"
+    },
+    {
+      "sentence_id": "T0005",
+      "plain_text": "It is worth noting that this study delves into a data-driven framework leveraging TRIPOD+AI, DICOM-SR, and HL7 FHIR to seamlessly bolster transparent clinical triage.",
+      "cyan_pct": 92.0,
+      "purple_pct": 0.0,
+      "similarity_pct": 0.0,
+      "label": "CYAN",
+      "lock_status": "EDITABLE_AI_GENERATED"
+    },
+    {
+      "sentence_id": "T0006",
+      "plain_text": "Moreover, the pipeline utilizes rigorous validation workflows, underscoring that numerical stability remains bounded by <= 10^-10 across all cross-site aggregation steps while fostering consistent reproducibility without autonomous clinical care.",
+      "cyan_pct": 88.0,
+      "purple_pct": 0.0,
+      "similarity_pct": 0.0,
+      "label": "CYAN",
+      "lock_status": "EDITABLE_AI_GENERATED"
+    },
+    {
+      "sentence_id": "T0007",
+      "plain_text": "In order to optimise cross-site reproducibility, a core feature of the audit architecture is zero-PHI metadata exchange across local DICOM-SR archives.",
+      "cyan_pct": 0.0,
+      "purple_pct": 95.0,
+      "similarity_pct": 0.0,
+      "label": "PURPLE",
+      "lock_status": "EDITABLE_AI_PARAPHRASED"
+    },
+    {
+      "sentence_id": "T0008",
+      "plain_text": "Additionally, the scoring module is utilised to visualise calibration drift and plays a pivotal role in tracking colour drift alerts aligned with HL7 FHIR DiagnosticReport records, demonstrating consistent AUROC of 0.914 on held-out cohorts.",
+      "cyan_pct": 0.0,
+      "purple_pct": 94.0,
+      "similarity_pct": 0.0,
+      "label": "PURPLE",
+      "lock_status": "EDITABLE_AI_PARAPHRASED"
+    },
+    {
+      "sentence_id": "T0009",
+      "plain_text": "Local verification receipts confirm that protected citations, inline math expressions, and clinical standards survive prose revision intact.",
+      "cyan_pct": 0.0,
+      "purple_pct": 0.0,
+      "similarity_pct": 0.0,
+      "label": "WHITE",
+      "lock_status": "LOCKED_CLEAN"
+    },
+    {
+      "sentence_id": "T0010",
+      "plain_text": "Every sentence classified as clean in the Turnitin flag map remains byte-identical across edits, allowing co-authors to audit changes sentence by sentence before journal submission.",
+      "cyan_pct": 0.0,
+      "purple_pct": 0.0,
+      "similarity_pct": 0.0,
+      "label": "WHITE",
+      "lock_status": "LOCKED_CLEAN"
+    }
+  ]
+}

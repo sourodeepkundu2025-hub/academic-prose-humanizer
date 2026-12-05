@@ -1,0 +1,39 @@
+{
+  "humanizer-route": {
+    "PreInvocation": [
+      {
+        "type": "command",
+        "command": "python -B ./hooks/pre_invocation_route.py",
+        "timeout": 15
+      }
+    ]
+  },
+  "humanizer-lock-guard": {
+    "PreToolUse": [
+      {
+        "matcher": "write_file|edit_file|replace_file_content|multi_replace_file_content|local_apply_patch|harness_apply_and_certify",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python -B ./hooks/pre_write_lock_guard.py",
+            "timeout": 15
+          }
+        ]
+      }
+    ]
+  },
+  "humanizer-rewrite-gate": {
+    "PostToolUse": [
+      {
+        "matcher": "harness_submit_candidate|local_humanize|local_rewrite_sentence|local_verify_rewrite|local_apply_patch|harness_apply_and_certify",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python -B ./hooks/post_rewrite_gate.py",
+            "timeout": 20
+          }
+        ]
+      }
+    ]
+  }
+}

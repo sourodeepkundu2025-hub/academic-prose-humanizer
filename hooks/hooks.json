@@ -1,0 +1,61 @@
+{
+  "schema_version": "prose_humanizer_hooks_v3",
+  "description": "Portable cross-platform event hooks for Antigravity, Claude Code, Codex, Cursor, and Copilot (zero hardcoded user paths).",
+  "hooks": {
+    "UserPromptSubmit": [
+      {
+        "matcher": "*",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python -B hooks/pre_invocation_route.py",
+            "timeout": 10
+          }
+        ]
+      }
+    ],
+    "PreToolUse": [
+      {
+        "matcher": "Write|Edit|MultiEdit",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python -B hooks/pre_write_lock_guard.py",
+            "timeout": 15
+          }
+        ]
+      }
+    ],
+    "PostToolUse": [
+      {
+        "matcher": "harness_submit_candidate|local_verify_rewrite",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python -B hooks/post_rewrite_gate.py",
+            "timeout": 15
+          }
+        ]
+      }
+    ]
+  },
+  "prose_humanizer_events": {
+    "on_intake": {
+      "command": "python -B hooks/pre_invocation_route.py",
+      "fail_closed": false,
+      "description": "Route academic humanization prompts using contracts/routing.toml while staying silent on exclusions."
+    },
+    "on_candidate_generated": {
+      "command": "python -B hooks/post_rewrite_gate.py",
+      "fail_closed": true,
+      "block_exit_code": 2,
+      "description": "Enforce contracts/invariants.toml (D1-D10) and contracts/presets.toml bands on every candidate rewrite."
+    },
+    "on_pre_write_lock_guard": {
+      "command": "python -B hooks/pre_write_lock_guard.py",
+      "fail_closed": true,
+      "block_exit_code": 2,
+      "description": "Block any write that alters a SHA-256 LOCKED_WHITE sentence or leaks unresolved sentinel delimiters."
+    }
+  }
+}

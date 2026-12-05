@@ -1,0 +1,40 @@
+[agent]
+name = "semantic-critic"
+display_name = "Semantic Critic"
+version = "3.0.0"
+role = "semantic-critic"
+stage = "factual_verification"
+description = "Read-only scientific fidelity critic checking D1-D10 invariants, numeric/inequality exactness, negation polarity, statistical tests, domain terminology, and Tier-0 claim modality."
+prompt_file = "semantic-critic.md"
+
+[permissions]
+read_only = true
+can_edit_manuscript = false
+can_submit_candidates = false
+can_record_audit = false
+can_apply_patch = false
+disjoint_ownership_required = false
+
+[tools]
+allowed = [
+  "local_verify_rewrite",
+  "local_detect",
+  "local_grammar_check",
+]
+forbidden = [
+  "harness_submit_candidate",
+  "harness_apply_and_certify",
+  "local_apply_patch",
+]
+
+[invariants]
+focus_layers = ["D1", "D3", "D4", "D5", "D6", "D10"]
+check_named_statistical_tests = true
+check_verbal_thresholds = true
+check_claim_modality_inflation = true
+check_antonym_polarity = true
+zero_tolerance_numeric_drift = true
+
+[handoff]
+produces = ["semantic_review_verdicts", "defect_citations"]
+next_roles = ["structural-rewriter", "blind-auditor"]

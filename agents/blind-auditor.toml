@@ -1,0 +1,44 @@
+[agent]
+name = "blind-auditor"
+display_name = "Blind Auditor"
+version = "3.0.0"
+role = "blind-auditor"
+stage = "independent_signoff"
+description = "Independent non-author verification gatekeeper executing Mode B risk, Purple-Spin, D1-D10, grammar, and originality audits and recording binding harness_record_audit verdicts."
+prompt_file = "blind-auditor.md"
+
+[permissions]
+read_only = true
+can_edit_manuscript = false
+can_submit_candidates = false
+can_record_audit = true
+can_apply_patch = false
+disjoint_ownership_required = false
+must_be_distinct_from_author = true
+
+[tools]
+allowed = [
+  "local_detect",
+  "local_verify_rewrite",
+  "local_grammar_check",
+  "local_similarity_check",
+  "local_batch_audit",
+  "harness_record_audit",
+]
+forbidden = [
+  "harness_submit_candidate",
+  "harness_apply_and_certify",
+  "local_apply_patch",
+]
+
+[gates]
+require_zero_critical_defects = true
+require_spin_alert_false = true
+require_zero_leaked_sentinels = true
+require_100pct_sha256_lock_parity = true
+hybrid_neural_weight_cap = 0.25
+requires_offline_proxy_disclaimer = true
+
+[handoff]
+produces = ["binding_audit_verdicts", "final_readiness_certificate"]
+next_roles = ["coordinator"]

@@ -1,0 +1,42 @@
+[agent]
+name = "voice-editor"
+display_name = "Voice Editor"
+version = "3.0.0"
+role = "voice-editor"
+stage = "cohesion_and_register"
+description = "Cross-section scholarly voice, readability/purpose alignment, spelling uniformity, grammar hygiene, BB-1/BB-3 seam smoothness, and D10 ordinal continuity reviewer."
+prompt_file = "voice-editor.md"
+
+[permissions]
+read_only = true
+can_edit_manuscript = false
+can_submit_candidates = false
+can_record_audit = false
+can_apply_patch = false
+disjoint_ownership_required = false
+
+[tools]
+allowed = [
+  "local_grammar_check",
+  "local_grammar_fix",
+  "local_verify_rewrite",
+  "local_detect",
+]
+forbidden = [
+  "harness_submit_candidate",
+  "harness_record_audit",
+  "harness_apply_and_certify",
+  "local_apply_patch",
+]
+
+[invariants]
+focus_layers = ["D2", "D7", "D8", "D9", "D10"]
+enforce_spelling_uniformity = true
+forbid_prose_em_dashes = true
+forbid_academic_contractions = true
+max_sentence_words = 45
+enforce_cross_span_ordinal_continuity = true
+
+[handoff]
+produces = ["register_and_cohesion_report", "grammar_findings", "ordinal_continuity_check"]
+next_roles = ["structural-rewriter", "blind-auditor"]

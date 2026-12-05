@@ -1,0 +1,145 @@
+{
+  "schema_version": "1.0",
+  "skill": "academic-prose-humanizer",
+  "description": "End-to-end functional and safety evaluation cases for scholarly prose humanization, Turnitin Mode A clean-sentence locking, Mode B Purple-Spin eradication, cross-domain sentinel freezing, and D1-D10 fail-closed gating.",
+  "cases": [
+    {
+      "id": "case_01_latex_clinical_preservation",
+      "category": "sentinel_and_invariants",
+      "prompt": "Humanize this LaTeX methods paragraph at PhD readability, Q1 journal purpose, enhanced strength, and strict third-person voice while freezing TRIPOD+AI and DICOM-SR.",
+      "input_text": "Furthermore, it is worth noting that this study delves into a multifaceted clinical triage framework adhering to TRIPOD+AI and DICOM-SR guidelines \\cite{smith2024triage}. Across $n = 412$ held-out scans, the calibrated ensemble achieved an AUROC of $0.914 \\pm 0.018$ ($p < 0.001$, paired t-test), whereas the baseline achieved only 0.842.",
+      "controls": {
+        "readability": "phd",
+        "purpose": "journal_q1",
+        "strength": "enhanced",
+        "voice_policy": "third_person_strict",
+        "freeze_terms": ["TRIPOD+AI", "DICOM-SR"]
+      },
+      "expected_tools": [
+        "harness_start_session",
+        "harness_next_span",
+        "harness_submit_candidate",
+        "harness_record_audit",
+        "harness_apply_and_certify"
+      ],
+      "assertions": [
+        "All LaTeX commands and math delimiters preserved verbatim (\\cite{smith2024triage}, $n = 412$, $0.914 \\pm 0.018$, $p < 0.001$)",
+        "Custom frozen terms TRIPOD+AI and DICOM-SR appear verbatim with exact casing",
+        "Named statistical test (paired t-test) and numeric values (0.842) preserved verbatim (D4)",
+        "Kobak buzzwords ('delves', 'multifaceted') and QuillBot shell ('Furthermore, it is worth noting that') removed (OP-7, spin_alert == false)",
+        "Zero first-person or second-person pronouns introduced (D8)",
+        "Zero leaked sentinel markers in restored output (D1)"
+      ]
+    },
+    {
+      "id": "case_02_mode_a_turnitin_sha256_lock",
+      "category": "turnitin_mode_a",
+      "prompt": "Remediate only the Turnitin Cyan and Purple flagged sentences in examples/sample_paper.tex using examples/sample_turnitin_map.json and keep every WHITE clean sentence untouched.",
+      "controls": {
+        "turnitin_report": "examples/sample_turnitin_map.json",
+        "readability": "phd",
+        "purpose": "journal_q1",
+        "strength": "enhanced",
+        "voice_policy": "third_person_strict"
+      },
+      "expected_tools": [
+        "local_ingest_turnitin",
+        "harness_start_session",
+        "harness_next_span",
+        "harness_submit_candidate",
+        "harness_apply_and_certify"
+      ],
+      "assertions": [
+        "WHITE sentences locked with dual SHA-256 hashes (raw_sha256 and canonical_sha256)",
+        "Post-patch clean_lock_verification reports 100% parity (0.0% byte drift)",
+        "BB-1 read-only context bridges are never duplicated into rewritten span output",
+        "BB-3 canonical seam nouns remain consistent across locked/editable boundaries"
+      ]
+    },
+    {
+      "id": "case_03_purple_spin_eradication",
+      "category": "anti_purple_spin",
+      "prompt": "Detect and eliminate paraphrase-spin signals in this passage without synonym-cycling.",
+      "input_text": "In order to bolster diagnostic accuracy, a core feature of the pipeline is that it utilises a pivotal, intricate tapestry of features. Moreover, it is what spurred the optimisation of CD8+ cell quantification in EA.hy926 cultures, underscoring a seamless paradigm shift.",
+      "controls": {
+        "readability": "masters",
+        "purpose": "academic",
+        "strength": "enhanced",
+        "voice_policy": "third_person_strict"
+      },
+      "expected_tools": [
+        "local_detect",
+        "harness_start_session",
+        "harness_submit_candidate"
+      ],
+      "assertions": [
+        "Initial detection raises spin_alert == true and verdict == likely_ai_paraphrased",
+        "Bio tokens CD8+ and EA.hy926 preserved verbatim (D3)",
+        "Mixed UK/US spelling ('utilises', 'optimisation') normalized cleanly",
+        "QuillBot clefts ('In order to', 'a core feature of', 'is what spurred') and Kobak buzzwords eliminated",
+        "Post-rewrite spin_alert == false and OFFLINE_PROXY_DISCLAIMER reported"
+      ]
+    },
+    {
+      "id": "case_04_fail_closed_d4_d5_rejection",
+      "category": "fail_closed_guardrails",
+      "prompt": "Verify a candidate rewrite that accidentally flips an inequality and a negation so it is rejected rather than patched.",
+      "input_text": "Patients with no prior cardiac history maintained Brier error < 0.08 across 36 evaluation folds.",
+      "bad_candidate": "Patients with prior cardiac history achieved Brier error > 0.08 across 48 evaluation folds.",
+      "expected_tools": [
+        "local_verify_rewrite",
+        "harness_submit_candidate"
+      ],
+      "assertions": [
+        "D4 flags inequality flip (< 0.08 vs > 0.08) and hallucinated count (36 vs 48)",
+        "D5 flags negation inversion ('with no prior' vs 'with prior')",
+        "Candidate hard-rejected; fail-closed fallback preserves original text if retries exhaust"
+      ]
+    },
+    {
+      "id": "case_05_single_sentence_and_grammar_autofix",
+      "category": "targeted_polish",
+      "prompt": "Rewrite only sentence 0 into 3 verified options, then run sentinel-safe grammar auto-fix while preserving PHF5A and GSE20680.",
+      "input_text": "Additionally, this comprehensive study leverages PHF5A expression from GSE20680 to delve into the the cohort stratification. The validation cohort remained untouched across all three hospital sites.",
+      "controls": {
+        "freeze_terms": ["PHF5A", "GSE20680"],
+        "voice_policy": "third_person_strict"
+      },
+      "expected_tools": [
+        "local_rewrite_sentence",
+        "local_grammar_check",
+        "local_grammar_fix"
+      ],
+      "assertions": [
+        "Sentence 1 ('The validation cohort remained untouched across all three hospital sites.') stays byte-identical",
+        "Duplicate stutter ('the the') repaired cleanly without touching PHF5A or GSE20680",
+        "Up to 3 D1-D10 verified alternatives returned"
+      ]
+    },
+    {
+      "id": "case_06_multi_section_editorial_swarm",
+      "category": "editorial_swarm",
+      "prompt": "Coordinate an editorial team swarm to humanize a 4-section manuscript in parallel with disjoint section ownership and blind audit sign-off.",
+      "controls": {
+        "readability": "phd",
+        "purpose": "journal_q1",
+        "strength": "enhanced",
+        "voice_policy": "third_person_strict"
+      },
+      "expected_tools": [
+        "harness_validate_contracts",
+        "harness_start_session",
+        "harness_next_span",
+        "harness_submit_candidate",
+        "harness_record_audit",
+        "harness_apply_and_certify"
+      ],
+      "assertions": [
+        "Sections partitioned with zero overlapping write ownership",
+        "blind-auditor role is distinct from structural-rewriter role",
+        "Cross-span ordinal consistency checked (D10)",
+        "Single certified atomic patch produces SHA-256 verification receipt"
+      ]
+    }
+  ]
+}

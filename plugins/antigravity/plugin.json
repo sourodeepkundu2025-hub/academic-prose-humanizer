@@ -1,0 +1,20 @@
+{
+  "name": "academic-prose-humanizer",
+  "displayName": "Academic Prose Humanizer",
+  "description": "Offline-first scholarly prose de-templating, Turnitin Mode A Cyan/Purple remediation with SHA-256 clean-sentence locks, Mode B anti-Goodhart diagnostics, D1-D10 invariant gating, and 21-tool stdio MCP harness.",
+  "version": "3.0.0",
+  "author": {
+    "name": "Academic Prose Humanizer Maintainers",
+    "url": "https://github.com/academic-prose-humanizer/academic-prose-humanizer"
+  },
+  "homepage": "https://github.com/academic-prose-humanizer/academic-prose-humanizer",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/academic-prose-humanizer/academic-prose-humanizer"
+  },
+  "suggestedPrompts": [
+    "Audit my academic manuscript offline for AI risk, Purple-Spin cues, and grammar issues",
+    "Remediate only Turnitin Cyan and Purple spans in paper.tex while SHA-256 locking clean sentences",
+    "Run a PhD Q1 journal humanization harness session on my Methods section with strict third-person voice"
+  ]
+}
