@@ -1,10 +1,10 @@
 [agent]
 name = "blind-auditor"
 display_name = "Blind Auditor"
-version = "3.0.0"
+version = "3.1.0"
 role = "blind-auditor"
 stage = "independent_signoff"
-description = "Independent non-author verification gatekeeper executing Mode B risk, Purple-Spin, D1-D10, grammar, and originality audits and recording binding harness_record_audit verdicts."
+description = "Independent non-author verification gatekeeper executing Mode B v3.1 risk, anti-compression, structural-depth, BB-4/BB-5 250w window bleed, Purple-Spin, D1-D10, FLU-6, and originality audits and recording binding harness_record_audit verdicts."
 prompt_file = "blind-auditor.md"
 
 [permissions]
@@ -36,8 +36,22 @@ require_zero_critical_defects = true
 require_spin_alert_false = true
 require_zero_leaked_sentinels = true
 require_100pct_sha256_lock_parity = true
+require_bb4_seam_hard_gate = true
+bb4_seam_max_p = 0.42
+require_bb5_window_250w_audit = true
+require_flu6_anti_compression_gate = true
+mandatory_v31_audit_fields = [
+  "articles_per_1k",
+  "prep_art_ratio",
+  "seq_ratio",
+  "order_concord",
+  "adj_delta_sl",
+  "hot_windows_250w",
+  "neural_unavailable_warning",
+]
 hybrid_neural_weight_cap = 0.25
 requires_offline_proxy_disclaimer = true
+requires_neural_unavailable_warning_disclosure = true
 
 [handoff]
 produces = ["binding_audit_verdicts", "final_readiness_certificate"]

@@ -55,6 +55,10 @@ EXPECTED_LIFECYCLE_EVENTS: tuple[str, ...] = (
     "on_apply_and_certify",
 )
 
+EXPECTED_OPTIONAL_EVENTS: tuple[str, ...] = (
+    "on_window_250w_audit",
+)
+
 EXPECTED_READABILITY_KEYS: tuple[str, ...] = (
     "high_school",
     "university",
@@ -190,6 +194,7 @@ def resolve_preset(
     voice_policy: str = "third_person_strict",
     *,
     contracts_dir: str | Path | None = None,
+    doc_white_profile: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     """Resolve the 4-axis Walter-parity + Q1-academic control contract into exact numerical target bands."""
     presets = load_contract("presets", contracts_dir=contracts_dir)
@@ -226,6 +231,21 @@ def resolve_preset(
     func_share_max = round(float(r_cfg["func_share_max"]) + func_offset, 2)
     mtld_min = round(float(r_cfg["mtld_min"]) + mtld_offset, 2)
     mtld_max = round(float(r_cfg["mtld_max"]) + mtld_offset, 2)
+    mtld_mode = str(s_cfg.get("mtld_mode", defaults.get("mtld_mode", "adaptive_white_anchor")))
+    adaptive_mtld_applied = False
+    if mtld_mode == "adaptive_white_anchor" and isinstance(doc_white_profile, dict):
+        raw_white_mtld = doc_white_profile.get("median_mtld")
+        if raw_white_mtld is None:
+            raw_white_mtld = doc_white_profile.get("mtld")
+        if raw_white_mtld is not None:
+            try:
+                white_mtld_val = float(raw_white_mtld)
+            except (TypeError, ValueError):
+                white_mtld_val = 0.0
+            if white_mtld_val > 0.0:
+                mtld_max = round(min(mtld_max, max(155.0, white_mtld_val + 35.0)), 2)
+                mtld_min = round(min(mtld_min, max(110.0, mtld_max - 45.0)), 2)
+                adaptive_mtld_applied = True
 
     cv_min = round(float(r_cfg["cv_min"]), 4)
     cv_max = round(float(r_cfg["cv_max"]), 4)
@@ -270,6 +290,16 @@ def resolve_preset(
     max_passes = int(s_cfg["max_passes"])
     temperature = round(float(s_cfg["temperature"]), 3)
 
+    # V3.1 Structural-Depth & Anti-Compression Thresholds
+    articles_per_1k_min = round(float(s_cfg.get("articles_per_1k_min", 40.0)), 2)
+    prep_art_ratio_max = round(float(s_cfg.get("prep_art_ratio_max", 3.0)), 2)
+    hyphen_stack_max_per_1k = round(float(s_cfg.get("hyphen_stack_max_per_1k", 60.0)), 2)
+    seq_ratio_max = round(float(s_cfg.get("seq_ratio_max", 0.56)), 4)
+    order_concord_max = round(float(s_cfg.get("order_concord_max", 0.70)), 4)
+    adj_delta_sl_min = round(float(s_cfg.get("adj_delta_sl_min", 9.5)), 2)
+    op_dom_max = round(float(s_cfg.get("op_dom_max", 35.0)), 2)
+    gen_op_min = round(float(s_cfg.get("gen_op_min", defaults.get("gen_op_min", 2.0))), 2)
+
     forbid_contractions = bool(p_cfg.get("forbid_contractions", True))
     forbid_first_person = bool(v_cfg.get("forbid_first_person", True))
     forbid_second_person = bool(v_cfg.get("forbid_second_person", True))
@@ -310,6 +340,16 @@ def resolve_preset(
         "word_delta_hard_cap": word_delta_hard_cap,
         "max_sentence_words": max_sentence_words,
         "target_mode_b_score": target_mode_b_score,
+        "articles_per_1k_min": articles_per_1k_min,
+        "prep_art_ratio_max": prep_art_ratio_max,
+        "hyphen_stack_max_per_1k": hyphen_stack_max_per_1k,
+        "seq_ratio_max": seq_ratio_max,
+        "order_concord_max": order_concord_max,
+        "adj_delta_sl_min": adj_delta_sl_min,
+        "op_dom_max": op_dom_max,
+        "gen_op_min": gen_op_min,
+        "mtld_mode": mtld_mode,
+        "adaptive_mtld_applied": adaptive_mtld_applied,
         "allowed_operators": allowed_operators,
         "candidates_per_pass": candidates_per_pass,
         "max_passes": max_passes,
@@ -320,12 +360,21 @@ def resolve_preset(
         "target_bands": {
             "func_word_pct": [func_share_min, func_share_max],
             "mtld": [mtld_min, mtld_max],
+            "mtld_mode": mtld_mode,
             "sentence_length_cv": [cv_min, cv_max],
             "sentence_length_iqr": [iqr_min, iqr_max],
             "sentence_length_mean": [mean_sl_min, mean_sl_max],
             "sentence_length_max": max_sentence_words,
+            "adj_delta_sl_min": adj_delta_sl_min,
             "passive_pct": [passive_min, passive_max],
             "trigram_jaccard_vs_source": [trigram_jaccard_min, trigram_jaccard_max],
+            "seq_ratio_max": seq_ratio_max,
+            "order_concord_max": order_concord_max,
+            "articles_per_1k_min": articles_per_1k_min,
+            "prep_art_ratio_max": prep_art_ratio_max,
+            "hyphen_stack_max_per_1k": hyphen_stack_max_per_1k,
+            "op_dom_max": op_dom_max,
+            "gen_op_min": gen_op_min,
             "word_delta_pct_target": [word_delta_min, word_delta_max],
             "word_delta_pct_hard_cap": word_delta_hard_cap,
         },
@@ -372,18 +421,31 @@ def validate_contracts(
             errors.append(
                 f"harness.toml: state_machine.states mismatch (expected {list(EXPECTED_HARNESS_STATES)}, got {states})."
             )
-        events = list((harness.get("events") or {}).get("ordered_lifecycle") or [])
+        events_cfg = harness.get("events") or {}
+        events = list(events_cfg.get("ordered_lifecycle") or [])
         if events != list(EXPECTED_LIFECYCLE_EVENTS):
             errors.append(
                 f"harness.toml: events.ordered_lifecycle mismatch (expected {list(EXPECTED_LIFECYCLE_EVENTS)}, got {events})."
             )
+        ev_defs = events_cfg.get("definitions") or {}
+        for opt_ev in EXPECTED_OPTIONAL_EVENTS:
+            if opt_ev not in ev_defs:
+                errors.append(f"harness.toml: missing event definition [events.definitions.{opt_ev}].")
         exe = harness.get("execution") or {}
         if int(exe.get("max_passes", 0)) < 1:
             errors.append("harness.toml: execution.max_passes must be >= 1.")
         if int(exe.get("candidates_per_pass", 0)) < 1:
             errors.append("harness.toml: execution.candidates_per_pass must be >= 1.")
         pol = harness.get("policies") or {}
-        for req_true in ("fail_closed", "zero_self_approval", "offline_proxy_disclaimer_required"):
+        for req_true in (
+            "fail_closed",
+            "zero_self_approval",
+            "offline_proxy_disclaimer_required",
+            "enforce_structural_depth_gate",
+            "forbid_final_pass_degradation_accept",
+            "enforce_bb4_seam_hard_gate",
+            "enforce_window_250w_gate",
+        ):
             if pol.get(req_true) is not True:
                 errors.append(f"harness.toml: policies.{req_true} must be true.")
 
@@ -426,6 +488,22 @@ def validate_contracts(
                                         )
                                 if not rp.get("allowed_operators"):
                                     errors.append(f"presets.toml: empty allowed_operators for strength '{s_k}'.")
+                                if float(rp.get("articles_per_1k_min", 0.0)) <= 0.0:
+                                    errors.append(f"presets.toml: articles_per_1k_min must be > 0 for strength '{s_k}'.")
+                                if float(rp.get("prep_art_ratio_max", 0.0)) <= 0.0:
+                                    errors.append(f"presets.toml: prep_art_ratio_max must be > 0 for strength '{s_k}'.")
+                                if not (0.0 < float(rp.get("seq_ratio_max", 0.0)) <= 1.0):
+                                    errors.append(f"presets.toml: seq_ratio_max must be in (0, 1] for strength '{s_k}'.")
+                                if not (0.0 < float(rp.get("order_concord_max", 0.0)) <= 1.0):
+                                    errors.append(f"presets.toml: order_concord_max must be in (0, 1] for strength '{s_k}'.")
+                                if float(rp.get("adj_delta_sl_min", 0.0)) <= 0.0:
+                                    errors.append(f"presets.toml: adj_delta_sl_min must be > 0 for strength '{s_k}'.")
+                                if not (0.0 < float(rp.get("op_dom_max", 0.0)) <= 100.0):
+                                    errors.append(f"presets.toml: op_dom_max must be in (0, 100] for strength '{s_k}'.")
+                                if str(rp.get("mtld_mode", "")) != "adaptive_white_anchor":
+                                    errors.append(
+                                        f"presets.toml: mtld_mode must be 'adaptive_white_anchor' for strength '{s_k}'."
+                                    )
                             except Exception as exc:
                                 errors.append(f"presets.toml resolve_preset({r_k},{p_k},{s_k},{v_k}) failed: {exc}")
 
@@ -447,11 +525,11 @@ def validate_contracts(
             elif not (defects[code].get("rules")):
                 errors.append(f"invariants.toml: [defects.{code}] must list non-empty rules.")
         flu = inv.get("fluency_guards") or {}
-        for idx in range(1, 6):
+        for idx in range(1, 7):
             if f"FLU-{idx}" not in flu:
                 errors.append(f"invariants.toml: missing fluency guard [fluency_guards.FLU-{idx}].")
         bb = inv.get("boundary_bridges") or {}
-        for idx in range(1, 5):
+        for idx in range(1, 6):
             if f"BB-{idx}" not in bb:
                 errors.append(f"invariants.toml: missing boundary bridge [boundary_bridges.BB-{idx}].")
 

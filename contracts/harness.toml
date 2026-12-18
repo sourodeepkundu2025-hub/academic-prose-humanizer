@@ -1,8 +1,8 @@
-# Academic Prose Humanizer v3.0 — Master Event-Driven Harness Contract
+# Academic Prose Humanizer v3.1 — Master Event-Driven Harness Contract
 # Authoritative declarative state machine, lifecycle event bus, retry bounds, and fail-closed policies.
 
 schema_version = "prose_humanizer_harness_contract_v3"
-engine_version = "3.0.0"
+engine_version = "3.1.0"
 
 [state_machine]
 initial_state = "INIT"
@@ -39,6 +39,9 @@ ordered_lifecycle = [
   "on_semantic_audit_recorded",
   "on_pre_write_lock_guard",
   "on_apply_and_certify",
+]
+optional_events = [
+  "on_window_250w_audit",
 ]
 
 [events.definitions.on_intake]
@@ -87,7 +90,13 @@ description = "Independent non-author auditor (semantic-critic, voice-editor, or
 state = "CERTIFIED"
 fail_closed = true
 audit_logged = true
-description = "Pre-write guard verified 100% SHA-256 clean-sentence lock parity and zero leaked sentinel tokens before disk write."
+description = "Pre-write guard verified 100% SHA-256 clean-sentence lock parity, zero leaked sentinel tokens, and BB-5 250w sliding-window audit summary before disk write."
+
+[events.definitions.on_window_250w_audit]
+state = "CERTIFIED"
+fail_closed = true
+audit_logged = true
+description = "Pre-certify BB-5 full-manuscript 250-word overlapping sliding-window (stride 50w) and LOCKED_WHITE neighbor bleed audit."
 
 [events.definitions.on_apply_and_certify]
 state = "APPLIED"
@@ -103,6 +112,9 @@ default_mode = "zero_ml"
 hybrid_neural_weight_cap = 0.25
 default_threshold = 0.42
 default_target_score = 35.0
+bb4_seam_risk_max = 0.42
+window_250w_risk_max = 42.0
+window_250w_prep_art_ratio_max = 3.2
 session_dir_default = ".prose_harness"
 state_filename = "state.json"
 events_filename = "events.jsonl"
@@ -115,3 +127,7 @@ require_sha256_lock_parity = true
 forbid_unresolved_sentinels = true
 preserve_original_on_exhausted_retries = true
 atomic_writes = true
+enforce_structural_depth_gate = true
+forbid_final_pass_degradation_accept = true
+enforce_bb4_seam_hard_gate = true
+enforce_window_250w_gate = true

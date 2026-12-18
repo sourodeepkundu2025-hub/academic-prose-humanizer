@@ -1,8 +1,9 @@
-# Academic Prose Humanizer v3.0 — 4-Axis Control Presets Contract
+# Academic Prose Humanizer v3.1 — 4-Axis Control Presets Contract
 # Complete Walter-parity + Q1-academic deterministic target bands across:
 #   readability x purpose x strength x voice_policy
 
 schema_version = "prose_humanizer_presets_contract_v3"
+engine_version = "3.1.0"
 
 [defaults]
 readability = "university"
@@ -10,6 +11,8 @@ purpose = "academic"
 strength = "enhanced"
 voice_policy = "third_person_strict"
 word_delta_hard_cap = 25.0
+mtld_mode = "adaptive_white_anchor"
+gen_op_min = 2.0
 
 # ---------------------------------------------------------------------------
 # Axis 1: Readability (6 levels)
@@ -197,11 +200,20 @@ word_delta_hard_cap = 20.0
 target_mode_b_score = 42.0
 candidates_per_pass = 1
 max_passes = 1
-allowed_operators = ["OP-1", "OP-6", "OP-7", "OP-8"]
+articles_per_1k_min = 34.0
+prep_art_ratio_max = 3.8
+hyphen_stack_max_per_1k = 72.0
+seq_ratio_max = 0.78
+order_concord_max = 0.86
+adj_delta_sl_min = 7.0
+op_dom_max = 42.0
+gen_op_min = 2.0
+mtld_mode = "adaptive_white_anchor"
+allowed_operators = ["OP-1", "OP-1b", "OP-6", "OP-7", "OP-8"]
 
 [strength.balanced]
 label = "Balanced"
-guidance = "Balanced structural edit: unpack telegraphic noun stacks, vary sentence lengths, and diversify openers cleanly."
+guidance = "Balanced structural edit: unpack telegraphic noun stacks, restore natural articles, vary sentence lengths, and diversify openers cleanly."
 temperature = 0.65
 trigram_jaccard_min = 0.25
 trigram_jaccard_max = 0.55
@@ -211,11 +223,20 @@ word_delta_hard_cap = 25.0
 target_mode_b_score = 38.0
 candidates_per_pass = 2
 max_passes = 2
-allowed_operators = ["OP-1", "OP-2", "OP-5", "OP-6", "OP-7", "OP-8"]
+articles_per_1k_min = 38.0
+prep_art_ratio_max = 3.4
+hyphen_stack_max_per_1k = 66.0
+seq_ratio_max = 0.68
+order_concord_max = 0.78
+adj_delta_sl_min = 8.5
+op_dom_max = 38.0
+gen_op_min = 2.0
+mtld_mode = "adaptive_white_anchor"
+allowed_operators = ["OP-1", "OP-1b", "OP-2", "OP-5", "OP-6", "OP-7", "OP-8"]
 
 [strength.enhanced]
 label = "Enhanced"
-guidance = "Full structural re-realization: reshape clause trees, balance active/passive voice (18-30%), raise function-word share (25-32%), and hit 3g-Jaccard 0.15-0.30."
+guidance = "Full structural re-realization: reshape clause trees and discourse order (OP-9), restore natural articles and analytic of-clauses (OP-1b), demolish symmetric parallelisms (OP-4b), balance active/passive voice (18-30%), raise function-word share (25-32%), and hit 3g-Jaccard 0.15-0.30."
 temperature = 0.75
 trigram_jaccard_min = 0.15
 trigram_jaccard_max = 0.30
@@ -225,11 +246,20 @@ word_delta_hard_cap = 25.0
 target_mode_b_score = 35.0
 candidates_per_pass = 2
 max_passes = 3
-allowed_operators = ["OP-1", "OP-2", "OP-3", "OP-4", "OP-5", "OP-6", "OP-7", "OP-8"]
+articles_per_1k_min = 40.0
+prep_art_ratio_max = 3.0
+hyphen_stack_max_per_1k = 60.0
+seq_ratio_max = 0.56
+order_concord_max = 0.70
+adj_delta_sl_min = 9.5
+op_dom_max = 35.0
+gen_op_min = 2.0
+mtld_mode = "adaptive_white_anchor"
+allowed_operators = ["OP-1", "OP-1b", "OP-2", "OP-3", "OP-4", "OP-4b", "OP-5", "OP-6", "OP-7", "OP-8", "OP-9"]
 
 [strength.maximum]
 label = "Maximum"
-guidance = "Deep full-document clause-tree reconstruction on every unlocked sentence while strictly preserving all frozen sentinels, numbers, citations, and facts."
+guidance = "Deep full-document clause-tree and discourse reconstruction (OP-1b, OP-4b, OP-9) on every unlocked sentence while strictly preserving all frozen sentinels, numbers, citations, and facts."
 temperature = 0.85
 trigram_jaccard_min = 0.10
 trigram_jaccard_max = 0.28
@@ -239,7 +269,16 @@ word_delta_hard_cap = 25.0
 target_mode_b_score = 30.0
 candidates_per_pass = 3
 max_passes = 3
-allowed_operators = ["OP-1", "OP-2", "OP-3", "OP-4", "OP-5", "OP-6", "OP-7", "OP-8"]
+articles_per_1k_min = 42.0
+prep_art_ratio_max = 2.8
+hyphen_stack_max_per_1k = 56.0
+seq_ratio_max = 0.48
+order_concord_max = 0.60
+adj_delta_sl_min = 10.5
+op_dom_max = 32.0
+gen_op_min = 2.0
+mtld_mode = "adaptive_white_anchor"
+allowed_operators = ["OP-1", "OP-1b", "OP-2", "OP-3", "OP-4", "OP-4b", "OP-5", "OP-6", "OP-7", "OP-8", "OP-9"]
 
 # ---------------------------------------------------------------------------
 # Axis 4: Voice Policy (2 policies)

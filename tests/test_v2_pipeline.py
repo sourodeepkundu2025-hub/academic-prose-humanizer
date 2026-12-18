@@ -91,7 +91,7 @@ class _FakeHTTPResponse:
 
 class TestV2Providers(unittest.TestCase):
     def test_sdk_version_and_provider_registry(self) -> None:
-        self.assertEqual(prose_humanizer.__version__, "3.0.0")
+        self.assertEqual(prose_humanizer.__version__, "3.1.0")
         provs = list_providers()
         ids = [p["id"] for p in provs]
         self.assertEqual(

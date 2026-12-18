@@ -140,17 +140,113 @@ def extract_braced(text: str, open_idx: int) -> tuple[str, int]:
     return "".join(out), n
 
 
-def strip_latex_to_plain(raw: str) -> str:
+# Standard LaTeX layout/counter commands that should never be expanded as prose macros
+_SKIP_LATEX_MACRO_NAMES = frozenset({
+    "topfraction", "bottomfraction", "textfraction", "floatpagefraction",
+    "headrulewidth", "footrulewidth", "headrule", "footrule",
+    "thepage", "thesection", "thesubsection", "thefigure", "thetable",
+    "arraystretch", "baselinestretch", "bibsep", "bibitem",
+    "refname", "bibname", "figurename", "tablename", "contentsname",
+    "abstractname", "urlprefix",
+})
+
+_LATEX_MACRO_DEF_RE = re.compile(
+    r"\\(?:newcommand|renewcommand|providecommand|DeclareRobustCommand)\*?"
+    r"\s*(?:\{\s*\\([A-Za-z]+)\s*\}|\\([A-Za-z]+))"
+    r"\s*(?:\[(\d+)\])?\s*\{"
+)
+
+
+def extract_latex_macros(tex_text: str) -> dict[str, str]:
+    """Parse zero-argument LaTeX preamble macro definitions (`\\newcommand`, `\\renewcommand`,
+    `\\providecommand`, `\\DeclareRobustCommand`) into a `{macro_name: body}` map (ING-4)."""
+    nc = strip_latex_comments(tex_text)
+    doc_idx = nc.find(r"\begin{document}")
+    region = nc[:doc_idx] if doc_idx >= 0 else nc
+    macros: dict[str, str] = {}
+    pos = 0
+    n = len(region)
+    while pos < n:
+        m = _LATEX_MACRO_DEF_RE.search(region, pos)
+        if not m:
+            break
+        name = m.group(1) or m.group(2) or ""
+        n_args_raw = m.group(3)
+        open_brace = m.end() - 1
+        body, next_pos = extract_braced(region, open_brace)
+        pos = max(next_pos, m.end())
+        if n_args_raw is not None and int(n_args_raw) != 0:
+            continue
+        if not name or name in _SKIP_LATEX_MACRO_NAMES:
+            continue
+        macros[name] = body.strip()
+    return macros
+
+
+def _strip_macro_definitions(raw: str) -> str:
+    """Remove `\\newcommand`/`\\renewcommand`/`\\providecommand`/`\\DeclareRobustCommand` declarations
+    from `raw` using balanced-brace walking so definitions do not leak into plain text."""
+    out: list[str] = []
+    pos = 0
+    n = len(raw)
+    while pos < n:
+        m = _LATEX_MACRO_DEF_RE.search(raw, pos)
+        if not m:
+            out.append(raw[pos:])
+            break
+        out.append(raw[pos : m.start()])
+        _, next_pos = extract_braced(raw, m.end() - 1)
+        pos = max(next_pos, m.end())
+    return "".join(out)
+
+
+def _expand_latex_macros(text: str, macros: dict[str, str], max_depth: int = 3) -> str:
+    """Expand zero-argument LaTeX macros up to `max_depth` nested passes (ING-4)."""
+    if not macros or not text or "\\" not in text:
+        return text
+    ordered = sorted(macros.items(), key=lambda kv: -len(kv[0]))
+    s = text
+    for _ in range(max(1, max_depth)):
+        changed = False
+        for name, body in ordered:
+            pat = rf"\\{re.escape(name)}(?:\{{\}}|(?![A-Za-z]))"
+            if re.search(pat, s):
+                new_s = re.sub(pat, lambda _m, _b=body: _b, s)
+                if new_s != s:
+                    s = new_s
+                    changed = True
+        if not changed:
+            break
+    return s
+
+
+def strip_latex_to_plain(raw: str, macros: dict[str, str] | None = None) -> str:
     """Convert LaTeX prose cleanly to plain academic text matching Turnitin PDF rendering."""
     s = re.sub(r"(?<!\\)%.*$", "", raw, flags=re.M)
+    # ING-4: parse inline preamble definitions if present and expand zero-arg custom macros
+    merged_macros: dict[str, str] = {}
+    if any(
+        cmd in s
+        for cmd in (r"\newcommand", r"\renewcommand", r"\providecommand", r"\DeclareRobustCommand")
+    ):
+        merged_macros.update(extract_latex_macros(s))
+        s = _strip_macro_definitions(s)
+    if macros:
+        merged_macros.update(macros)
+    if merged_macros:
+        s = _expand_latex_macros(s, merged_macros, max_depth=3)
+
     s = re.sub(r"\\(?:cite[a-zA-Z]*(?:\[[^\]]*\])*|label)\{[^}]*\}", " ", s)
     s = re.sub(r"\\(?:ref|eqref|pageref|autoref|cref|Cref)\{[^}]*\}", " REF ", s)
     s = re.sub(r"\\url\{[^}]*\}", " URL ", s)
     s = re.sub(r"\\href\{[^}]*\}\{([^}]*)\}", r"\1", s)
     s = re.sub(r"\\texorpdfstring\{[^}]*\}\{([^}]*)\}", r"\1", s)
     for _ in range(5):
+        s = re.sub(r"\\textcolor(?:\[[^\]]*\])?\{[^{}]*\}\{([^{}]*)\}", r"\1", s)
+        s = re.sub(r"\\color(?:\[[^\]]*\])?\{[^{}]*\}", "", s)
         s = re.sub(
-            r"\\(?:textbf|textit|emph|texttt|textrm|text|textsc|underline|mathrm|mathbf|mathcal|operatorname|mbox|hbox|color)\{([^{}]*)\}",
+            r"\\(?:textbf|textit|emph|texttt|textrm|textsf|textup|textnormal|textmd|textsl|text|textsc|"
+            r"underline|mathrm|mathbf|mathcal|mathsf|mathtt|boldsymbol|bm|operatorname|mbox|hbox)\{([^{}]*)\}",
             r"\1",
             s,
         )
@@ -160,7 +256,9 @@ def strip_latex_to_plain(raw: str) -> str:
         s,
     )
     s = s.replace("``", '"').replace("''", '"')
-    s = s.replace("---", " — ").replace("--", "–").replace("~", " ").replace(r"\,", " ")
+    s = s.replace("---", " — ").replace("--", "–").replace("~", " ")
+    s = re.sub(r"(?<!\\)\\[;,: ]", " ", s)
+    s = re.sub(r"(?<!\\)\\!", "", s)
     s = s.replace(r"\%", "%").replace(r"\&", "&").replace(r"\_", "_").replace(r"\#", "#")
     # Preserve structured math calls (`\sqrt{w}` -> `sqrt(w)`, `\frac{a}{b}` -> `a/b`) before stripping braces
     for _ in range(3):
@@ -209,11 +307,27 @@ def strip_markdown_to_plain(raw: str) -> str:
 def strip_container_prefix(raw: str, el_type: str) -> tuple[str, str, str]:
     """Split a raw unit line into `(prefix, body, suffix)` such that `prefix + body + suffix == raw`."""
     if el_type == "abstract":
+        idx_abs = raw.find(r"\abstract{")
+        if idx_abs >= 0 and not raw[:idx_abs].strip():
+            open_b = idx_abs + len(r"\abstract")
+            inner, end_idx = extract_braced(raw, open_b)
+            return raw[: open_b + 1], inner, raw[end_idx - 1 :]
+        m_env = re.match(r"^(\s*\\begin\{abstract\}\s*)([\s\S]*?)(\s*\\end\{abstract\}\s*)?$", raw)
+        if m_env:
+            return m_env.group(1), m_env.group(2), m_env.group(3) or ""
+        m_hdr = re.match(
+            r"^(\s*(?:\\noindent\s*)?\\textbf\{(?:\\color(?:\[[^\]]*\])?\{[^}]+\}\s*)?Abstract\.?:?\}(?:\\[;,: ]|\s)*)",
+            raw,
+            re.IGNORECASE,
+        )
+        if m_hdr:
+            return m_hdr.group(1), raw[m_hdr.end():], ""
         m = re.match(r"^((?:\\noindent)?(?:\\textbf|\\section)\{[^:]+:\}\s*)", raw)
         if m:
             return m.group(1), raw[m.end():], ""
     elif el_type == "list_item":
-        m = re.match(r"^(\\item(?:\[[^\]]*\])?\s+)", raw)
+        # ING-6: preserve leading indentation before `\item` verbatim!
+        m = re.match(r"^(\s*\\item(?:\[[^\]]*\])?\s+)", raw)
         if m:
             return m.group(1), raw[m.end():], ""
         m_md = re.match(r"^(\s*(?:[-*+]|\d+\.)\s+)", raw)
@@ -368,9 +482,44 @@ def extract_latex_structural_invariants(tex: str) -> dict[str, Any]:
     }
 
 
+_ABSTRACT_BEGIN_ENV_RE = re.compile(r"^\\begin\{abstract\}(.*)$")
+_ABSTRACT_HEADING_RE = re.compile(
+    r"^(?:\\noindent\s*)?\\textbf\{(?:\\color(?:\[[^\]]*\])?\{[^}]+\}\s*)?Abstract\.?:?\}(?:\\[;,: ]|\s)*(.*)$",
+    re.IGNORECASE,
+)
+_ABSTRACT_SECTION_RE = re.compile(r"^\\section\*?\{Abstract\}(.*)$", re.IGNORECASE)
+_ABSTRACT_EXIT_RE = re.compile(
+    r"^(?:\\end\{abstract\}|"
+    r"\\par\\noindent\\textbf\{(?:\\color(?:\[[^\]]*\])?\{[^}]+\}\s*)?Keywords:?\}|"
+    r"(?:\\noindent\s*)?\\textbf\{(?:\\color(?:\[[^\]]*\])?\{[^}]+\}\s*)?Keywords:?\}|"
+    r"\\keywords\b|\\keyFont\{|\\begin\{keywords\})",
+    re.IGNORECASE,
+)
+
+
+def _brace_delta(line: str) -> int:
+    """Count net unescaped `{` minus `}` brace balance on a single LaTeX line (ignoring comments)."""
+    nc = re.sub(r"(?<!\\)%.*$", "", line)
+    delta = 0
+    i = 0
+    n = len(nc)
+    while i < n:
+        ch = nc[i]
+        if ch == "\\" and i + 1 < n:
+            i += 2
+            continue
+        if ch == "{":
+            delta += 1
+        elif ch == "}":
+            delta -= 1
+        i += 1
+    return delta
+
+
 def _parse_tex_document(tex_text: str) -> dict[str, Any]:
     lines = tex_text.splitlines()
     units: list[dict[str, Any]] = []
+    macros = extract_latex_macros(tex_text)
 
     has_begin_doc = any(r"\begin{document}" in ln for ln in lines)
     in_document = not has_begin_doc
@@ -380,6 +529,9 @@ def _parse_tex_document(tex_text: str) -> dict[str, Any]:
     cur_sec = "Frontmatter" if has_begin_doc else "Body"
     cur_subsec = cur_sec
     in_abstract = False
+    in_braced_abstract = False
+    braced_abstract_depth = 0
+    braced_abstract_buf: list[tuple[int, str]] = []
     in_float: str | None = None
     in_skip_env: str | None = None
     uid = 0
@@ -394,12 +546,13 @@ def _parse_tex_document(tex_text: str) -> dict[str, Any]:
         line_start = para_buf[0][0]
         line_end = para_buf[-1][0]
         raw_joined = "\n".join(x[1] for x in para_buf)
-        plain = strip_latex_to_plain(raw_joined)
+        el_type = "abstract" if in_abstract else (
+            "back_matter" if cur_sec.startswith("Back-Matter") else "body_paragraph"
+        )
+        _, body_only, _ = strip_container_prefix(raw_joined, el_type)
+        plain = strip_latex_to_plain(body_only if el_type == "abstract" else raw_joined, macros=macros)
         wc = len(re.findall(r"[A-Za-z0-9]+(?:[-'][A-Za-z0-9]+)*", plain))
         if wc >= 4:
-            el_type = "abstract" if in_abstract else (
-                "back_matter" if cur_sec.startswith("Back-Matter") else "body_paragraph"
-            )
             uid += 1
             units.append({
                 "unit_id": f"U{uid:03d}",
@@ -414,12 +567,43 @@ def _parse_tex_document(tex_text: str) -> dict[str, Any]:
             })
         para_buf.clear()
 
+    def _flush_braced_abstract() -> None:
+        nonlocal uid, in_braced_abstract, braced_abstract_depth
+        if braced_abstract_buf:
+            raw_joined = "\n".join(x[1] for x in braced_abstract_buf)
+            _, body_only, _ = strip_container_prefix(raw_joined, "abstract")
+            plain = strip_latex_to_plain(body_only, macros=macros)
+            wc = len(re.findall(r"[A-Za-z0-9]+(?:[-'][A-Za-z0-9]+)*", plain))
+            if wc >= 4:
+                uid += 1
+                units.append({
+                    "unit_id": f"U{uid:03d}",
+                    "element_type": "abstract",
+                    "section": "Abstract",
+                    "subsection": "Abstract",
+                    "line_start": braced_abstract_buf[0][0],
+                    "line_end": braced_abstract_buf[-1][0],
+                    "raw_text": raw_joined,
+                    "plain_text": plain,
+                    "word_count": wc,
+                })
+            braced_abstract_buf.clear()
+        in_braced_abstract = False
+        braced_abstract_depth = 0
+
     for i, raw_line in enumerate(lines, start=1):
         s = raw_line.strip()
 
         if not in_document:
             if r"\begin{document}" in s:
                 in_document = True
+            continue
+
+        if in_braced_abstract:
+            braced_abstract_buf.append((i, raw_line))
+            braced_abstract_depth += _brace_delta(raw_line)
+            if braced_abstract_depth <= 0:
+                _flush_braced_abstract()
             continue
 
         if (
@@ -445,21 +629,58 @@ def _parse_tex_document(tex_text: str) -> dict[str, Any]:
                 in_skip_env = env
             continue
 
-        if s.startswith(r"\noindent\textbf{\color{qcPine}Abstract}") or s.startswith(r"\begin{abstract}"):
+        # ING-1: General LaTeX abstract detector (`\begin{abstract}`, `\section*{Abstract}`,
+        # `\abstract{...}`, and `^\noindent\textbf{(\color{...})?Abstract.?}`)
+        if s.startswith(r"\abstract{"):
+            _flush_para()
+            in_abstract = False
+            in_braced_abstract = True
+            braced_abstract_buf = [(i, raw_line)]
+            braced_abstract_depth = _brace_delta(raw_line)
+            if braced_abstract_depth <= 0:
+                _flush_braced_abstract()
+            continue
+
+        m_abs_env = _ABSTRACT_BEGIN_ENV_RE.match(s)
+        if m_abs_env:
+            _flush_para()
+            in_abstract = True
+            cur_sec = "Abstract"
+            cur_subsec = "Abstract"
+            rest = m_abs_env.group(1).strip()
+            if rest:
+                para_buf.append((i, raw_line))
+                if r"\end{abstract}" in rest:
+                    _flush_para()
+                    in_abstract = False
+                    cur_sec = "Frontmatter" if has_begin_doc else "Body"
+                    cur_subsec = cur_sec
+            continue
+
+        m_abs_sec = _ABSTRACT_SECTION_RE.match(s)
+        if m_abs_sec:
             _flush_para()
             in_abstract = True
             cur_sec = "Abstract"
             cur_subsec = "Abstract"
             continue
 
-        if in_abstract and (
-            s.startswith(r"\par\noindent\textbf{\color{qcPine}Keywords:}")
-            or s.startswith(r"\keyFont{")
-            or s.startswith(r"\end{abstract}")
-        ):
+        m_abs_hdr = _ABSTRACT_HEADING_RE.match(s)
+        if m_abs_hdr:
+            _flush_para()
+            in_abstract = True
+            cur_sec = "Abstract"
+            cur_subsec = "Abstract"
+            rest = m_abs_hdr.group(1).strip()
+            if rest:
+                para_buf.append((i, raw_line))
+            continue
+
+        if in_abstract and _ABSTRACT_EXIT_RE.match(s):
             _flush_para()
             in_abstract = False
             cur_sec = "Frontmatter" if has_begin_doc else "Body"
+            cur_subsec = cur_sec
             continue
 
         if in_abstract and re.match(
@@ -468,7 +689,7 @@ def _parse_tex_document(tex_text: str) -> dict[str, Any]:
             _flush_para()
             m = re.match(r"^(?:\\noindent)?(?:\\textbf|\\section)\{([^:]+):\}", s)
             sub_lbl = m.group(1) if m else "Abstract"
-            plain = strip_latex_to_plain(s)
+            plain = strip_latex_to_plain(s, macros=macros)
             uid += 1
             units.append({
                 "unit_id": f"U{uid:03d}",
@@ -486,6 +707,7 @@ def _parse_tex_document(tex_text: str) -> dict[str, Any]:
         m_sec = re.match(r"^\\section(\*?)\{([^}]+)\}", s)
         if m_sec:
             _flush_para()
+            in_abstract = False
             is_star = bool(m_sec.group(1))
             title = m_sec.group(2).strip()
             if is_star:
@@ -518,7 +740,7 @@ def _parse_tex_document(tex_text: str) -> dict[str, Any]:
             if r"\caption{" in s:
                 idx = s.find(r"\caption{") + len(r"\caption")
                 cap_raw, _ = extract_braced(s, idx)
-                plain = strip_latex_to_plain(cap_raw)
+                plain = strip_latex_to_plain(cap_raw, macros=macros)
                 uid += 1
                 units.append({
                     "unit_id": f"U{uid:03d}",
@@ -535,7 +757,7 @@ def _parse_tex_document(tex_text: str) -> dict[str, Any]:
                 cmd = r"\tablenote" if r"\tablenote{" in s else r"\tablenotecol"
                 idx = s.find(cmd + "{") + len(cmd)
                 note_raw, _ = extract_braced(s, idx)
-                plain = strip_latex_to_plain(note_raw)
+                plain = strip_latex_to_plain(note_raw, macros=macros)
                 uid += 1
                 units.append({
                     "unit_id": f"U{uid:03d}",
@@ -557,15 +779,15 @@ def _parse_tex_document(tex_text: str) -> dict[str, Any]:
             or s.startswith(r"\]")
             or cur_sec == "Frontmatter"
             or re.match(r"^\\(?:begin|end)\{(?:enumerate|itemize|description|document|@twocolumnfalse|abstract)\}", s)
-            or re.match(r"^\\(?:setlength|vspace|hspace|par\\noindent\{\\footnotesize|tiny|begingroup|endgroup|maketitle|title|author|date|label)\b", s)
+            or re.match(r"^\\(?:setlength|vspace|hspace|par\\noindent\{\\footnotesize|tiny|begingroup|endgroup|maketitle|title|author|date|label|linenumbers|nolinenumbers)\b", s)
             or s in {r"\FloatBarrier", r"\thispagestyle{firstpage}", "}]", "}"}
         ):
             _flush_para()
             continue
 
-        if s.startswith(r"\item"):
+        if re.match(r"^\\item(?:\[|\s|$)", s):
             _flush_para()
-            plain = strip_latex_to_plain(s)
+            plain = strip_latex_to_plain(s, macros=macros)
             uid += 1
             units.append({
                 "unit_id": f"U{uid:03d}",
@@ -582,10 +804,12 @@ def _parse_tex_document(tex_text: str) -> dict[str, Any]:
 
         para_buf.append((i, raw_line))
 
+    _flush_braced_abstract()
     _flush_para()
     return {
         "format": "latex",
         "units": units,
+        "macros": macros,
         "structural_invariants": extract_latex_structural_invariants(tex_text),
     }
 
@@ -825,6 +1049,7 @@ def parse_document(source_path: str | Path, fmt: str | None = None) -> dict[str,
             parsed = _parse_txt_document(raw_content)
 
     latex_aware = doc_fmt == "latex"
+    doc_macros = parsed.get("macros") if latex_aware else None
     sentences: list[dict[str, Any]] = []
     sid = 0
     for u in parsed["units"]:
@@ -839,7 +1064,7 @@ def parse_document(source_path: str | Path, fmt: str | None = None) -> dict[str,
             sent_id = f"S{sid:04d}"
             u["sentence_ids"].append(sent_id)
             if doc_fmt == "latex":
-                plain_s = strip_latex_to_plain(raw_s)
+                plain_s = strip_latex_to_plain(raw_s, macros=doc_macros)
             elif doc_fmt == "markdown":
                 plain_s = strip_markdown_to_plain(raw_s)
             else:

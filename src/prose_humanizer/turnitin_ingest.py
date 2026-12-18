@@ -361,12 +361,97 @@ def _dehyphenate_join(left: str, right: str, source_vocab: set[str] | None = Non
     return stem + right
 
 
+def _quantile_sorted(sorted_vals: list[float], q: float) -> float:
+    if not sorted_vals:
+        return 0.0
+    if len(sorted_vals) == 1:
+        return float(sorted_vals[0])
+    pos = q * (len(sorted_vals) - 1)
+    lo = int(pos)
+    hi = min(len(sorted_vals) - 1, lo + 1)
+    frac = pos - lo
+    return sorted_vals[lo] * (1.0 - frac) + sorted_vals[hi] * frac
+
+
+def _iqr(vals: list[float]) -> float:
+    if len(vals) < 2:
+        return 0.0
+    s = sorted(float(v) for v in vals)
+    return _quantile_sorted(s, 0.75) - _quantile_sorted(s, 0.25)
+
+
+def _weighted_median(pairs: list[tuple[float, int]]) -> float:
+    """Character-length-weighted median font size so inline math subscripts do not skew body lines."""
+    if not pairs:
+        return 10.0
+    ordered = sorted(pairs, key=lambda kv: kv[0])
+    total_w = sum(max(1, w) for _, w in ordered)
+    half = 0.5 * total_w
+    acc = 0.0
+    for val, w in ordered:
+        acc += max(1, w)
+        if acc >= half:
+            return float(val)
+    return float(ordered[-1][0])
+
+
+def _count_alpha_words(words: list[tuple[float, float, float, float, str, int]]) -> int:
+    return sum(1 for t in words if re.search(r"[A-Za-z]{2,}", t[4]))
+
+
+def _extract_page_graphic_boxes(page: Any, W: float, H: float) -> list[tuple[float, float, float, float]]:
+    """Extract figure/plot graphic bounding boxes (ignoring Turnitin highlights and full-page frames)."""
+    boxes: list[tuple[float, float, float, float]] = []
+    page_area = max(W * H, 1.0)
+    for drw in page.get_drawings():
+        rect = drw.get("rect")
+        if rect is None:
+            continue
+        x0, y0, x1, y1 = float(rect.x0), float(rect.y0), float(rect.x1), float(rect.y1)
+        bw, bh = x1 - x0, y1 - y0
+        if bw < 60.0 or bh < 45.0:
+            continue
+        if (bw * bh) > 0.85 * page_area:
+            continue
+        # Exclude Turnitin highlight overlay rectangles
+        fill = drw.get("fill")
+        op = drw.get("fill_opacity")
+        if fill and len(fill) == 3 and op is not None:
+            rgb = (float(fill[0]), float(fill[1]), float(fill[2]))
+            opf = float(op)
+            if AI_OPACITY_BAND[0] <= opf <= AI_OPACITY_BAND[1] and (
+                _rgb_dist(rgb, AI_CYAN_RGB) <= 0.07 or _rgb_dist(rgb, AI_PURPLE_RGB) <= 0.09
+            ):
+                continue
+            if SIM_MODERN_OPACITY_BAND[0] <= opf <= SIM_MODERN_OPACITY_BAND[1] and any(
+                _rgb_dist(rgb, pal_rgb) <= 0.10 for _, pal_rgb in SIM_MODERN_PALETTE
+            ):
+                continue
+        boxes.append((x0, y0, x1, y1))
+
+    try:
+        for img in page.get_image_info():
+            bb = img.get("bbox")
+            if not bb or len(bb) != 4:
+                continue
+            x0, y0, x1, y1 = float(bb[0]), float(bb[1]), float(bb[2]), float(bb[3])
+            if y1 < 0.062 * H or y0 > 0.942 * H:
+                continue
+            if (x1 - x0) >= 50.0 and (y1 - y0) >= 40.0 and ((x1 - x0) * (y1 - y0)) <= 0.85 * page_area:
+                boxes.append((x0, y0, x1, y1))
+    except Exception:
+        pass
+    return boxes
+
+
 def _order_lines_with_gutter_detection(
     lines: list[dict[str, Any]],
     page_w: float,
     is_landscape: bool,
+    s_body: float = 10.0,
+    graphic_boxes: list[tuple[float, float, float, float]] | None = None,
 ) -> tuple[list[dict[str, Any]], bool]:
-    """Fix #2 & #5: Automatic 2-column gutter detection returning `(ordered_lines, is_two_col)`."""
+    """Fix #2, #5 & ING-2: Prose-gated automatic 2-column gutter detection returning `(ordered_lines, is_two_col)`."""
     if is_landscape or len(lines) < 12:
         ordered = sorted(lines, key=lambda ln: (round(ln["y0"], 1), round(ln["x0"], 1)))
         return ordered, False
@@ -388,19 +473,35 @@ def _order_lines_with_gutter_detection(
         else:
             wide_lines.append(ln)
 
-    left_prose = [ln for ln in left_lines if len(ln["words"]) >= 4]
-    right_prose = [ln for ln in right_lines if len(ln["words"]) >= 4]
+    gboxes = graphic_boxes or []
+    min_prose_sz = 0.88 * float(s_body)
+
+    def _is_col_prose(ln: dict[str, Any]) -> bool:
+        if float(ln.get("median_size", s_body)) < min_prose_sz:
+            return False
+        if _count_alpha_words(ln["words"]) < 5:
+            return False
+        if gboxes and _is_inside_any((ln["x0"], ln["y0"], ln["x1"], ln["y1"]), gboxes, tol=2.0):
+            return False
+        return True
+
+    left_prose = [ln for ln in left_lines if _is_col_prose(ln)]
+    right_prose = [ln for ln in right_lines if _is_col_prose(ln)]
+    wide_prose = [ln for ln in wide_lines if _is_col_prose(ln)]
+
     is_two_col = (
-        len(left_prose) >= 8
-        and len(right_prose) >= 8
-        and (len(left_lines) + len(right_lines)) > 2 * len(wide_lines)
+        len(left_prose) >= 10
+        and len(right_prose) >= 10
+        and _iqr([ln["x0"] for ln in left_prose]) <= 18.0
+        and _iqr([ln["x0"] for ln in right_prose]) <= 18.0
+        and (len(left_prose) + len(right_prose)) > 2 * len(wide_prose)
     )
     if not is_two_col:
         ordered = sorted(lines, key=lambda ln: (round(ln["y0"], 1), round(ln["x0"], 1)))
         return ordered, False
 
-    col_y_min = min(ln["y0"] for ln in (left_lines + right_lines))
-    col_y_max = max(ln["y1"] for ln in (left_lines + right_lines))
+    col_y_min = min(ln["y0"] for ln in (left_prose + right_prose))
+    col_y_max = max(ln["y1"] for ln in (left_prose + right_prose))
 
     full_top = [ln for ln in wide_lines if ln["y1"] <= col_y_min + 6.0]
     full_bottom = [ln for ln in wide_lines if ln["y0"] >= col_y_max - 6.0]
@@ -490,6 +591,7 @@ def ingest_turnitin_pdf(
         total_purple_rects = 0
         total_sim_rects = 0
         total_badge_digits_stripped = 0
+        total_margin_linenumbers_stripped = 0
         two_col_pages: list[int] = []
         landscape_pages: list[int] = []
 
@@ -516,6 +618,7 @@ def ingest_turnitin_pdf(
             p_rects = layers["purple_rects"]
             s_rects = layers["sim_rects"]
             b_rects = layers["badge_rects"]
+            graphic_boxes = _extract_page_graphic_boxes(page, W, H)
 
             total_cyan_rects += len(c_rects)
             total_purple_rects += len(p_rects)
@@ -533,7 +636,7 @@ def ingest_turnitin_pdf(
                 for l_no, ln in enumerate(blk.get("lines", [])):
                     bbox = ln.get("bbox", (0.0, 0.0, 0.0, 0.0))
                     spans = ln.get("spans", [])
-                    sizes = []
+                    size_weights: list[tuple[float, int]] = []
                     bold_chars = 0
                     total_chars = 0
                     for sp in spans:
@@ -551,30 +654,58 @@ def ingest_turnitin_pdf(
                         ):
                             white_badge_boxes.append((*sp_bbox, st.strip()))
                             continue
-                        sizes.append(float(sp.get("size", s_body)))
-                        total_chars += len(st.strip())
+                        st_len = len(st.strip())
+                        size_weights.append((float(sp.get("size", s_body)), st_len))
+                        total_chars += st_len
                         flags = int(sp.get("flags", 0))
                         font_low = str(sp.get("font", "")).lower()
                         if (flags & 16) or "bold" in font_low:
-                            bold_chars += len(st.strip())
+                            bold_chars += st_len
                     line_meta[(blk_id, l_no)] = {
                         "x0": float(bbox[0]),
                         "y0": float(bbox[1]),
                         "x1": float(bbox[2]),
                         "y1": float(bbox[3]),
-                        "median_size": float(statistics.median(sizes)) if sizes else s_body,
+                        "median_size": _weighted_median(size_weights) if size_weights else s_body,
                         "is_bold": (bold_chars / max(total_chars, 1)) >= 0.70,
                     }
 
+            # ING-3(a): Estimate body horizontal margins from alphabetic words to strip margin `\linenumbers`
+            raw_page_words = page.get_text("words")
+            alpha_x0s: list[float] = []
+            alpha_x1s: list[float] = []
+            for w_item in raw_page_words:
+                wx0, wy0, wx1, wy1, wtxt, _, _, _ = w_item
+                if wy0 < 0.062 * H or wy1 > 0.942 * H:
+                    continue
+                if len(wtxt) >= 3 and re.search(r"[A-Za-z]{2,}", wtxt):
+                    alpha_x0s.append(float(wx0))
+                    alpha_x1s.append(float(wx1))
+            has_margin_bounds = len(alpha_x0s) >= 8
+            if has_margin_bounds:
+                alpha_x0s.sort()
+                alpha_x1s.sort()
+                body_x0_p05 = _quantile_sorted(alpha_x0s, 0.05)
+                body_x1_p95 = _quantile_sorted(alpha_x1s, 0.95)
+            else:
+                body_x0_p05 = 0.0
+                body_x1_p95 = W
+
             # Fix #9: O(W) linear word grouping directly by `(block_no, line_no)`
             words_by_line: dict[tuple[int, int], list[tuple[float, float, float, float, str, int]]] = defaultdict(list)
-            for w_item in page.get_text("words"):
+            for w_item in raw_page_words:
                 wx0, wy0, wx1, wy1, wtxt, blk_no, ln_no, w_no = w_item
                 # Fix #4: Relative normalized vertical header/footer crop
                 if wy0 < 0.062 * H or wy1 > 0.942 * H:
                     continue
+                w_stripped = str(wtxt).strip()
+                # ING-3(a): Strip standalone left/right margin `\linenumbers`
+                if has_margin_bounds and re.fullmatch(r"\d{1,4}", w_stripped):
+                    if float(wx1) < body_x0_p05 - 4.0 or float(wx0) > body_x1_p95 + 4.0:
+                        total_margin_linenumbers_stripped += 1
+                        continue
                 # Fix #7: Strip white badge digits from extracted prose while capturing source_id
-                if fmt == "SIM_MODERN" and re.fullmatch(r"\d{1,3}", wtxt.strip()):
+                if fmt == "SIM_MODERN" and re.fullmatch(r"\d{1,3}", w_stripped):
                     if any(
                         _rect_overlap_ratio((wx0, wy0, wx1, wy1), [(bx0, by0, bx1, by1)]) >= 0.40
                         for bx0, by0, bx1, by1, _ in white_badge_boxes
@@ -602,6 +733,13 @@ def ingest_turnitin_pdf(
                         "median_size": s_body,
                         "is_bold": False,
                     }
+                else:
+                    # Recompute tight x0/x1 from surviving words (e.g. after margin line-number stripping)
+                    lm = {
+                        **lm,
+                        "x0": min(t[0] for t in wlist),
+                        "x1": max(t[2] for t in wlist),
+                    }
                 if lm["y0"] < 0.062 * H or lm["y1"] > 0.942 * H:
                     continue
                 page_lines.append({
@@ -610,8 +748,14 @@ def ingest_turnitin_pdf(
                     "words": wlist,
                 })
 
-            # Fix #2 & #5: Column-aware reading order
-            ordered_lines, is_two_col = _order_lines_with_gutter_detection(page_lines, W, is_landscape)
+            # Fix #2, #5 & ING-2: Prose-gated column-aware reading order
+            ordered_lines, is_two_col = _order_lines_with_gutter_detection(
+                page_lines,
+                W,
+                is_landscape,
+                s_body=s_body,
+                graphic_boxes=graphic_boxes,
+            )
             if is_two_col:
                 two_col_pages.append(page_no)
 
@@ -621,6 +765,9 @@ def ingest_turnitin_pdf(
 
             # Track nearest source badge for SIM_MODERN
             active_sim_source: str | None = None
+            prev_kept_sz: float | None = None
+            prev_kept_y1: float | None = None
+            min_note_sz = max(7.5, s_body - 3.0)
 
             for ln in ordered_lines:
                 txt = ln["text"].strip()
@@ -630,13 +777,33 @@ def ingest_turnitin_pdf(
                     hit_references = True
                     break
 
-                # Fix #3: Font-agnostic heading & tiny caption filtering
+                # Fix #3 & ING-3(b): Font-agnostic heading & tiny-label filtering while preserving `\footnotesize` `\tablenote` lines
                 sz = ln["median_size"]
                 n_w = len(ln["words"])
+                n_alpha_w = _count_alpha_words(ln["words"])
                 is_heading = (sz >= s_body + 0.8 and n_w <= 16) or (ln["is_bold"] and n_w <= 10 and not txt.endswith("."))
-                is_tiny = sz < s_body - 1.5
+                in_graphic = bool(
+                    graphic_boxes and _is_inside_any((ln["x0"], ln["y0"], ln["x1"], ln["y1"]), graphic_boxes, tol=2.0)
+                )
+                is_note_continuation = (
+                    prev_kept_sz is not None
+                    and prev_kept_y1 is not None
+                    and not in_graphic
+                    and n_alpha_w >= 2
+                    and abs(sz - prev_kept_sz) <= 0.6
+                    and -2.0 <= (ln["y0"] - prev_kept_y1) <= 16.0
+                )
+                if sz < min_note_sz:
+                    is_tiny = True
+                elif sz < s_body - 1.5:
+                    is_tiny = not ((n_alpha_w >= 6 and not in_graphic) or is_note_continuation)
+                else:
+                    is_tiny = False
+
                 if is_heading or is_tiny:
                     continue
+                prev_kept_sz = sz
+                prev_kept_y1 = ln["y1"]
 
                 for idx_w, (wx0, wy0, wx1, wy1, wtxt, _) in enumerate(ln["words"]):
                     wrect = (wx0, wy0, wx1, wy1)
@@ -722,6 +889,7 @@ def ingest_turnitin_pdf(
             "total_purple_rects": total_purple_rects,
             "total_sim_rects": total_sim_rects,
             "badge_digits_stripped": total_badge_digits_stripped,
+            "margin_linenumbers_stripped": total_margin_linenumbers_stripped,
             "two_column_pages": two_col_pages,
             "landscape_pages": landscape_pages,
             "references_cutoff_triggered": hit_references,
@@ -1153,28 +1321,30 @@ def align_turnitin_to_source(
         best_score = -1.0
         best_ratio = 0.0
         best_indices: list[int] = []
+        best_s_indices: list[int] = []
 
         for est in cand_starts:
             win_lo = max(0, est - 12)
             win_hi = min(n_pdf, int(est + 1.5 * m + 20))
             sub_pdf = pdf_words[win_lo:win_hi]
             sm = difflib.SequenceMatcher(None, s_toks, sub_pdf, autojunk=False)
-            matched_pdf_indices: list[int] = []
+            matched_pairs: list[tuple[int, int]] = []  # (src_idx, pdf_idx)
             for blk in sm.get_matching_blocks():
                 if blk.size > 0:
                     for k in range(blk.size):
-                        matched_pdf_indices.append(win_lo + blk.b + k)
-            if not matched_pdf_indices:
+                        matched_pairs.append((blk.a + k, win_lo + blk.b + k))
+            if not matched_pairs:
                 continue
 
             # Split into contiguous segments with gap <= 18 tokens (keeps out intervening floats!)
-            segments: list[list[int]] = [[matched_pdf_indices[0]]]
-            for idx_p in matched_pdf_indices[1:]:
-                if idx_p - segments[-1][-1] <= 18:
-                    segments[-1].append(idx_p)
+            segments: list[list[tuple[int, int]]] = [[matched_pairs[0]]]
+            for pair in matched_pairs[1:]:
+                if pair[1] - segments[-1][-1][1] <= 18:
+                    segments[-1].append(pair)
                 else:
-                    segments.append([idx_p])
-            main_seg = max(segments, key=len)
+                    segments.append([pair])
+            main_seg_pairs = max(segments, key=len)
+            main_seg = [p_i for _, p_i in main_seg_pairs]
 
             match_ratio = len(main_seg) / max(m, 1)
             span_len = max(1, main_seg[-1] - main_seg[0] + 1)
@@ -1184,6 +1354,53 @@ def align_turnitin_to_source(
                 best_score = score
                 best_ratio = match_ratio
                 best_indices = main_seg
+                best_s_indices = [s_i for s_i, _ in main_seg_pairs]
+
+        # Stitch sentences split across a top-of-page `[t]` float (e.g., bottom of page P + after Table/Fig on P+1)
+        stitched_across_float = False
+        if best_ratio >= 0.40 and best_ratio < 0.88 and best_indices and best_s_indices:
+            first_s = best_s_indices[0]
+            last_s = best_s_indices[-1]
+            # Check unmatched prefix (tokens before first_s) earlier in PDF stream
+            if first_s >= 3:
+                pre_toks = s_toks[:first_s]
+                search_lo = max(0, best_indices[0] - 550)
+                search_hi = best_indices[0]
+                if search_hi - search_lo >= len(pre_toks):
+                    sub_pre = pdf_words[search_lo:search_hi]
+                    sm_pre = difflib.SequenceMatcher(None, pre_toks, sub_pre, autojunk=False)
+                    pre_idx = [
+                        search_lo + blk.b + k
+                        for blk in sm_pre.get_matching_blocks()
+                        if blk.size > 0
+                        for k in range(blk.size)
+                    ]
+                    if len(pre_idx) >= max(3, int(0.75 * len(pre_toks))):
+                        pre_span = max(1, pre_idx[-1] - pre_idx[0] + 1)
+                        if len(pre_idx) / pre_span >= 0.70:
+                            best_indices = pre_idx + best_indices
+                            best_ratio = min(1.0, len(best_indices) / max(m, 1))
+                            stitched_across_float = True
+            # Check unmatched suffix (tokens after last_s) later in PDF stream
+            if (m - 1 - last_s) >= 3:
+                suf_toks = s_toks[last_s + 1 :]
+                search_lo = best_indices[-1] + 1
+                search_hi = min(n_pdf, best_indices[-1] + 550)
+                if search_hi - search_lo >= len(suf_toks):
+                    sub_suf = pdf_words[search_lo:search_hi]
+                    sm_suf = difflib.SequenceMatcher(None, suf_toks, sub_suf, autojunk=False)
+                    suf_idx = [
+                        search_lo + blk.b + k
+                        for blk in sm_suf.get_matching_blocks()
+                        if blk.size > 0
+                        for k in range(blk.size)
+                    ]
+                    if len(suf_idx) >= max(3, int(0.75 * len(suf_toks))):
+                        suf_span = max(1, suf_idx[-1] - suf_idx[0] + 1)
+                        if len(suf_idx) / suf_span >= 0.70:
+                            best_indices = best_indices + suf_idx
+                            best_ratio = min(1.0, len(best_indices) / max(m, 1))
+                            stitched_across_float = True
 
         if best_ratio >= 0.55 and best_indices:
             expected_pos = best_indices[-1] + 1
@@ -1194,10 +1411,25 @@ def align_turnitin_to_source(
             def _pct(lbls: list[str], target: str) -> float:
                 return 100.0 * sum(1 for x in lbls if x == target) / max(len(lbls), 1)
 
-            # Conservative max across matched tokens & contiguous span
-            cyan_pct = round(max(_pct(matched_labels, "CYAN"), _pct(span_labels, "CYAN")), 2)
-            purple_pct = round(max(_pct(matched_labels, "PURPLE"), _pct(span_labels, "PURPLE")), 2)
-            sim_pct = round(max(_pct(matched_labels, "SIMILARITY"), _pct(span_labels, "SIMILARITY")), 2)
+            # ING-5: Avoid intervening-line gap bleed on clean captions/sentences when main_seg has
+            # strong direct token match (>= 75%) across an intervening gap (> 6 tokens) or stitched across a float
+            max_gap = max(
+                (best_indices[k] - best_indices[k - 1] - 1 for k in range(1, len(best_indices))),
+                default=0,
+            )
+            total_gap = (seg_hi - seg_lo) - len(best_indices)
+            use_matched_only = stitched_across_float or (
+                (len(best_indices) >= 0.75 * m) and (max_gap > 6 or total_gap > 6)
+            )
+
+            if use_matched_only:
+                cyan_pct = round(_pct(matched_labels, "CYAN"), 2)
+                purple_pct = round(_pct(matched_labels, "PURPLE"), 2)
+                sim_pct = round(_pct(matched_labels, "SIMILARITY"), 2)
+            else:
+                cyan_pct = round(max(_pct(matched_labels, "CYAN"), _pct(span_labels, "CYAN")), 2)
+                purple_pct = round(max(_pct(matched_labels, "PURPLE"), _pct(span_labels, "PURPLE")), 2)
+                sim_pct = round(max(_pct(matched_labels, "SIMILARITY"), _pct(span_labels, "SIMILARITY")), 2)
             lbl, lock_st = _classify_sentence_percentages(cyan_pct, purple_pct, sim_pct)
         else:
             cyan_pct = 0.0

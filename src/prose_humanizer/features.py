@@ -10,6 +10,7 @@ and the Turnitin-Purple Paraphrase-Spin Alert Detector.
 from __future__ import annotations
 
 from collections import Counter
+import difflib
 import json
 import math
 from pathlib import Path
@@ -75,6 +76,62 @@ SUBORDINATOR_OPENERS = frozenset({
     "although", "though", "while", "whereas", "because", "since", "if", "unless",
     "when", "whenever", "where", "even", "once", "until", "whether",
 })
+
+# V3.1 Decomposed Function-Word Inventories (anti-Goodhart separation of articles vs prepositions)
+ARTICLES = frozenset({"the", "a", "an"})
+
+PREPOSITIONS = frozenset({
+    "of", "in", "to", "for", "with", "on", "at", "from", "by", "as",
+    "into", "through", "under", "over", "across", "within", "without",
+    "between", "among", "during", "after", "before", "against", "about",
+    "above", "below", "upon", "per", "via", "beyond", "despite",
+    "toward", "towards", "throughout", "inside", "outside", "around",
+    "near", "along", "behind", "beside", "until", "since", "onto",
+})
+
+AUX_BE_WORDS = frozenset({"is", "are", "was", "were", "be", "been", "being", "am"})
+
+SUBORDINATORS = frozenset({
+    "that", "which", "who", "whom", "whose", "where", "when", "while",
+    "whereas", "although", "though", "because", "since", "if", "unless",
+    "until", "whether", "once", "whenever", "wherever",
+})
+
+NOMINAL_SUFFIX_RE = re.compile(
+    r"^[a-z]{3,}(?:tion|sion|ment|ness|ity|ance|ence|ization|isation)s?$"
+)
+NON_NOMINAL_WORDS = frozenset({
+    "section", "sections", "station", "stations", "moment", "moments",
+    "element", "elements", "segment", "segments", "comment", "comments",
+    "document", "documents", "experiment", "experiments", "instrument", "instruments",
+    "patient", "patients", "present", "different", "current", "implement",
+    "mention", "mentions", "question", "questions", "action", "actions",
+    "fraction", "fractions", "function", "functions", "motion", "portion",
+    "version", "versions", "distance", "distances", "instance", "instances",
+    "sentence", "sentences", "sequence", "sequences", "reference", "references",
+})
+
+# V3.1 Symmetric Parallelism Patterns (OP-4b targets invisible to legacy ANTITHESIS_RE)
+_SYMM_DESPITE_ING_RE = re.compile(
+    r"\bdespite\s+[a-z]{3,}ing\b[^.!?]{2,120}\bdespite\s+[a-z]{3,}ing\b",
+    re.IGNORECASE,
+)
+_SYMM_WHILE_ING_RE = re.compile(
+    r"\bwhile\s+[a-z]{3,}ing\b[^.!?]{2,120}\bwhile\s+[a-z]{3,}ing\b",
+    re.IGNORECASE,
+)
+_SYMM_WITHOUT_PAIR_RE = re.compile(
+    r"\bwithout\b[^.!?]{2,90}(?:,\s*(?:and|but|while|whereas)|;)\s+[^.!?]{2,90}\bwithout\b",
+    re.IGNORECASE,
+)
+_SYMM_YET_DESPITE_RE = re.compile(
+    r"\byet\b[^.!?]{2,80}\bdespite\b[^.!?]{2,100}\b(?:and|while|whereas)\b[^.!?]{2,80}\bdespite\b",
+    re.IGNORECASE,
+)
+_SYMM_CONTRAST_SEMI_RE = re.compile(
+    r"\b(?:yet|whereas|while|despite|without|unlike|instead|rather|however|conversely)\b",
+    re.IGNORECASE,
+)
 
 CITE_PAREN_RE = re.compile(r"\(\s*\d+(?:\s*[,–\-]\s*\d+)*\s*\)|\[\s*\d+(?:\s*[,–\-]\s*\d+)*\s*\]")
 NUM_TOKEN_RE = re.compile(r"(?<![A-Za-z])[-+]?\d+(?:,\d{3})*(?:\.\d+)?%?")
@@ -240,6 +297,151 @@ def compute_trigram_jaccard(text_a: str, text_b: str) -> float:
     return len(tri_a & tri_b) / max(len(tri_a | tri_b), 1)
 
 
+def compute_bigram_jaccard(text_a: str, text_b: str) -> float:
+    """Compute word-level bigram Jaccard similarity between two passages."""
+    toks_a = re.findall(r"[a-z0-9]+", text_a.lower())
+    toks_b = re.findall(r"[a-z0-9]+", text_b.lower())
+    if len(toks_a) < 2 or len(toks_b) < 2:
+        set_a, set_b = set(toks_a), set(toks_b)
+        return len(set_a & set_b) / max(len(set_a | set_b), 1)
+    bi_a = set(zip(toks_a, toks_a[1:]))
+    bi_b = set(zip(toks_b, toks_b[1:]))
+    return len(bi_a & bi_b) / max(len(bi_a | bi_b), 1)
+
+
+def _compute_content_order_concordance(orig_toks: list[str], cand_toks: list[str]) -> float:
+    """Kendall-style pairwise order concordance in `[0.0, 1.0]` over shared content tokens.
+
+    Returns `1.0` when fewer than 2 shared content tokens exist.
+    """
+    orig_content = [w for w in orig_toks if len(w) >= 3 and w not in STOP_WORDS and not w.isdigit()]
+    cand_content = [w for w in cand_toks if len(w) >= 3 and w not in STOP_WORDS and not w.isdigit()]
+
+    cand_occ_pos: dict[tuple[str, int], int] = {}
+    cand_counts: Counter[str] = Counter()
+    for pos_c, w in enumerate(cand_content):
+        occ = cand_counts[w]
+        cand_counts[w] += 1
+        cand_occ_pos[(w, occ)] = pos_c
+
+    orig_counts: Counter[str] = Counter()
+    matched_cand_positions: list[int] = []
+    for w in orig_content:
+        occ = orig_counts[w]
+        orig_counts[w] += 1
+        pos_c = cand_occ_pos.get((w, occ))
+        if pos_c is not None:
+            matched_cand_positions.append(pos_c)
+
+    m = len(matched_cand_positions)
+    if m < 2:
+        return 1.0
+
+    concordant = 0
+    total_pairs = m * (m - 1) // 2
+    for i in range(m - 1):
+        pi = matched_cand_positions[i]
+        for j in range(i + 1, m):
+            if pi < matched_cand_positions[j]:
+                concordant += 1
+    return concordant / total_pairs
+
+
+def compute_structural_distance(orig_plain: str, cand_plain: str) -> dict[str, Any]:
+    """Compute V3.1 multi-axis structural rewrite distance between `orig_plain` and `cand_plain`.
+
+    Returns:
+      - `trigram_jaccard`: word 3-gram Jaccard overlap in `[0.0, 1.0]`
+      - `bigram_jaccard`: word 2-gram Jaccard overlap in `[0.0, 1.0]`
+      - `seq_ratio`: `difflib.SequenceMatcher` ratio on normalized lowercase word tokens
+      - `content_order_concordance`: pairwise order concordance in `[0.0, 1.0]` on shared content tokens
+      - `word_delta_pct`: signed percent change in word count `(cand - orig) / max(orig, 1) * 100`
+      - `sent_count_delta`: signed integer change in sentence count `len(cand_sents) - len(orig_sents)`
+      - `opener_changed_ratio`: fraction of sentence openers changed in `[0.0, 1.0]`
+    """
+    orig_clean = re.sub(r"\s+", " ", orig_plain or "").strip()
+    cand_clean = re.sub(r"\s+", " ", cand_plain or "").strip()
+
+    orig_toks = re.findall(r"[a-z0-9]+", orig_clean.lower())
+    cand_toks = re.findall(r"[a-z0-9]+", cand_clean.lower())
+
+    tri_j = compute_trigram_jaccard(orig_clean, cand_clean) if (orig_toks or cand_toks) else 1.0
+    bi_j = compute_bigram_jaccard(orig_clean, cand_clean) if (orig_toks or cand_toks) else 1.0
+
+    if not orig_toks and not cand_toks:
+        seq_ratio = 1.0
+    elif not orig_toks or not cand_toks:
+        seq_ratio = 0.0
+    else:
+        seq_ratio = difflib.SequenceMatcher(None, orig_toks, cand_toks, autojunk=False).ratio()
+
+    concordance = _compute_content_order_concordance(orig_toks, cand_toks)
+
+    orig_wc = len(orig_clean.split()) if orig_clean else 0
+    cand_wc = len(cand_clean.split()) if cand_clean else 0
+    word_delta_pct = 100.0 * (cand_wc - orig_wc) / max(orig_wc, 1) if (orig_wc or cand_wc) else 0.0
+
+    orig_sents = split_sentences(orig_clean, latex_aware=False) if orig_clean else []
+    cand_sents = split_sentences(cand_clean, latex_aware=False) if cand_clean else []
+    sent_count_delta = len(cand_sents) - len(orig_sents)
+
+    def _first_opener_word(s: str) -> str:
+        m = re.match(r"^\s*[\"'(\[]*([A-Za-z0-9_+.\-]+)", s)
+        return m.group(1).lower() if m else ""
+
+    orig_openers = [_first_opener_word(s) for s in orig_sents]
+    cand_openers = [_first_opener_word(s) for s in cand_sents]
+    max_s = max(len(orig_openers), len(cand_openers))
+    if max_s == 0:
+        opener_changed_ratio = 0.0
+    else:
+        same_pos = sum(1 for a, b in zip(orig_openers, cand_openers) if a and a == b)
+        opener_changed_ratio = 1.0 - (same_pos / max_s)
+
+    return {
+        "trigram_jaccard": round(float(tri_j), 4),
+        "bigram_jaccard": round(float(bi_j), 4),
+        "seq_ratio": round(float(seq_ratio), 4),
+        "content_order_concordance": round(float(concordance), 4),
+        "word_delta_pct": round(float(word_delta_pct), 2),
+        "sent_count_delta": int(sent_count_delta),
+        "opener_changed_ratio": round(float(opener_changed_ratio), 4),
+    }
+
+
+def _count_symmetric_parallelisms(sents: list[str]) -> int:
+    """Count V3.1 OP-4b symmetric parallelism hits across sentences."""
+    hits = 0
+    for s in sents:
+        matched_sent = False
+        if _SYMM_DESPITE_ING_RE.search(s):
+            hits += 1
+            matched_sent = True
+        if _SYMM_WHILE_ING_RE.search(s):
+            hits += 1
+            matched_sent = True
+        if _SYMM_WITHOUT_PAIR_RE.search(s):
+            hits += 1
+            matched_sent = True
+        if not matched_sent and _SYMM_YET_DESPITE_RE.search(s):
+            hits += 1
+            matched_sent = True
+        if ";" in s:
+            parts = [p.strip() for p in s.split(";") if p.strip()]
+            if len(parts) == 2:
+                w1 = len(re.findall(r"[A-Za-z0-9]+", parts[0]))
+                w2 = len(re.findall(r"[A-Za-z0-9]+", parts[1]))
+                if w1 >= 8 and w2 >= 8 and abs(w1 - w2) <= 3:
+                    # Require explicit contrastive/parallel cue or matching opener category across mirror clauses
+                    if (
+                        _SYMM_CONTRAST_SEMI_RE.search(parts[0])
+                        or _SYMM_CONTRAST_SEMI_RE.search(parts[1])
+                        or _classify_opener_category(parts[0]) == _classify_opener_category(parts[1])
+                    ):
+                        hits += 1
+    return hits
+
+
 def _is_domain_opener(sent: str) -> bool:
     """True when sentence begins with a domain acronym, technical identifier, equation, or numbered phase."""
     m = re.match(r"^\s*[\"'(\[]*([A-Za-z0-9_+.\-]+)", sent)
@@ -323,6 +525,17 @@ def extract_window_features(
         return {
             "n_words": 0,
             "n_sents": 0,
+            "articles_per_1k": 0.0,
+            "of_per_1k": 0.0,
+            "preps_per_1k": 0.0,
+            "aux_be_per_1k": 0.0,
+            "subord_per_1k": 0.0,
+            "prep_to_article_ratio": 0.0,
+            "nominal_per_100w": 0.0,
+            "symmetric_parallelism_100w": 0.0,
+            "hyphen_stack_rate": 0.0,
+            "adj_delta_sl": 0.0,
+            "mean_word_len": 0.0,
             "tier1_13f": {k: 0.0 for k in load_calibrated_data()["models"]["tier1_zeroml_antigoodhart_13f"]["features"]},
             "stylometry": {},
             "aisigns_and_kobak": {},
@@ -379,9 +592,27 @@ def extract_window_features(
     # Canonical content term repetition rate (%)
     rep_pct = 100.0 * (n_content - uniq_cont_raw) / max(n_content, 1)
 
-    # Function-word share (%)
+    # Function-word share (%) + V3.1 decomposed function-word & anti-compression features
     func_cnt = sum(1 for w in lower_alpha if w in FUNCTION_WORDS)
     func_word_pct = 100.0 * func_cnt / n_alpha
+
+    articles_cnt = sum(1 for w in lower_alpha if w in ARTICLES)
+    of_cnt = sum(1 for w in lower_alpha if w == "of")
+    preps_cnt = sum(1 for w in lower_alpha if w in PREPOSITIONS)
+    aux_be_cnt = sum(1 for w in lower_alpha if w in AUX_BE_WORDS)
+    subord_cnt = sum(1 for w in lower_alpha if w in SUBORDINATORS)
+    nominal_cnt = sum(
+        1 for w in lower_alpha
+        if w not in NON_NOMINAL_WORDS and bool(NOMINAL_SUFFIX_RE.match(w))
+    )
+
+    articles_per_1k = 1000.0 * articles_cnt / n_words
+    of_per_1k = 1000.0 * of_cnt / n_words
+    preps_per_1k = 1000.0 * preps_cnt / n_words
+    aux_be_per_1k = 1000.0 * aux_be_cnt / n_words
+    subord_per_1k = 1000.0 * subord_cnt / n_words
+    prep_to_article_ratio = preps_per_1k / max(articles_per_1k, 8.0)
+    nominal_per_100w = 100.0 * nominal_cnt / n_words
 
     # Sentence segmentation and burstiness metrics
     sents = split_sentences(plain, latex_aware=False)
@@ -411,9 +642,11 @@ def extract_window_features(
     op_dom_pct = 100.0 * cat_counts.get("domain_term", 0) / n_sents
     op_ent = -sum((c / n_sents) * math.log2(c / n_sents) for c in cat_counts.values())
 
-    # Tricolons, antithesis, parentheticals, numbers, math, acronyms
+    # Tricolons, antithesis, symmetric parallelisms, parentheticals, numbers, math, acronyms
     tri_100w = 100.0 * len(TRICOLON_RE.findall(plain)) / n_words
     anti_100w = 100.0 * len(ANTITHESIS_RE.findall(plain)) / n_words
+    symm_par_cnt = _count_symmetric_parallelisms(sents)
+    symmetric_parallelism_100w = 100.0 * symm_par_cnt / n_words
 
     # Non-citation parentheticals
     plain_no_cite = CITE_PAREN_RE.sub(" ", plain)
@@ -514,6 +747,18 @@ def extract_window_features(
     return {
         "n_words": n_words,
         "n_sents": n_sents,
+        # Top-level V3.1 numeric feature keys (also mirrored inside `stylometry` for universal access)
+        "articles_per_1k": round(articles_per_1k, 2),
+        "of_per_1k": round(of_per_1k, 2),
+        "preps_per_1k": round(preps_per_1k, 2),
+        "aux_be_per_1k": round(aux_be_per_1k, 2),
+        "subord_per_1k": round(subord_per_1k, 2),
+        "prep_to_article_ratio": round(prep_to_article_ratio, 3),
+        "nominal_per_100w": round(nominal_per_100w, 2),
+        "symmetric_parallelism_100w": round(symmetric_parallelism_100w, 3),
+        "hyphen_stack_rate": round(hyphen_stack_rate, 2),
+        "adj_delta_sl": round(adj_delta_sl, 2),
+        "mean_word_len": round(mean_word_len, 3),
         "tier1_13f": tier1_13f,
         "stylometry": {
             "mtld": round(mtld, 2),
@@ -522,6 +767,15 @@ def extract_window_features(
             "ttr": round(len(set(lower_alpha)) / n_alpha, 4),
             "uniq_cont_raw": uniq_cont_raw,
             "func_word_pct": round(func_word_pct, 2),
+            "articles_per_1k": round(articles_per_1k, 2),
+            "of_per_1k": round(of_per_1k, 2),
+            "preps_per_1k": round(preps_per_1k, 2),
+            "aux_be_per_1k": round(aux_be_per_1k, 2),
+            "subord_per_1k": round(subord_per_1k, 2),
+            "prep_to_article_ratio": round(prep_to_article_ratio, 3),
+            "nominal_per_100w": round(nominal_per_100w, 2),
+            "symmetric_parallelism_count": symm_par_cnt,
+            "symmetric_parallelism_100w": round(symmetric_parallelism_100w, 3),
             "mean_sl": round(mean_sl, 2),
             "sd_sl": round(sd_sl, 2),
             "cv_sl": round(cv_sl, 4),
