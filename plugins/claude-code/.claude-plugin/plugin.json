@@ -1,6 +1,6 @@
 {
   "name": "academic-prose-humanizer",
-  "version": "3.0.0",
+  "version": "3.1.0",
   "description": "Offline-first academic prose humanizer, Turnitin Mode A Cyan/Purple remediator with SHA-256 clean locks, Mode B anti-Goodhart auditor, 5-role Editorial Team, and 21-tool stdio MCP event harness.",
   "author": {
     "name": "Academic Prose Humanizer Maintainers",

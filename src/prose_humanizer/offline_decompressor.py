@@ -56,6 +56,129 @@ _PROTECTED_TECH_COMPOUNDS = frozenset({
     "classical-surrogate", "brain-tumor", "three-phase", "inter-hospital",
     "immune-targeted", "patient-independence", "selection-independence",
     "clinically-generalizable", "retrospectively-classifying",
+    # V3.1 protected technical, quantum, systems & ML compounds
+    "mid-circuit", "zero-import", "all-offered", "feed-forward", "constant-depth",
+    "multi-qubit", "all-to-all", "long-range", "short-range", "worst-case",
+    "best-case", "held-out", "hold-out", "closed-loop", "open-loop", "fine-tuned",
+    "zero-shot", "few-shot", "in-place", "in-distribution", "out-of-distribution",
+    "self-supervised", "semi-supervised", "ground-truth", "step-by-step",
+    "side-by-side", "byte-for-byte", "one-to-one", "left-to-right", "right-to-left",
+    "high-level", "low-level", "non-zero", "non-negative", "non-trivial",
+    "non-local", "non-uniform", "sub-linear", "sub-optimal", "well-defined",
+    "well-calibrated", "well-known", "first-order", "second-order", "higher-order",
+    "double-blind", "single-blind", "case-control", "cross-sectional", "follow-up",
+    "drop-out", "warm-up", "built-in", "trade-off", "trade-offs", "cut-off",
+    "cut-offs", "run-time", "compile-time", "per-sample", "per-patient",
+    "per-circuit", "per-shot", "per-qubit", "chip-to-chip", "site-to-site",
+    "batch-to-batch", "run-to-run", "all-dynamic-naive", "unitary-steiner",
+    "calleap-nodd", "bit-flip", "phase-flip", "swap-test", "swap-tests",
+})
+
+# Hyphenated morphological prefixes that MUST NEVER be unwound as modifier compounds
+_PROTECTED_HYPHEN_PREFIXES = frozenset({
+    "non", "pre", "post", "sub", "co", "re", "de", "un", "bi", "tri", "inter",
+    "intra", "multi", "semi", "anti", "self", "meta", "pseudo", "micro", "macro",
+    "hyper", "super", "over", "under", "out", "in", "up", "down", "cross", "mid",
+    "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten",
+    "zero", "single", "double", "triple", "half", "full", "all", "high", "low",
+    "per", "well", "ill", "self", "left", "right", "first", "second", "third",
+})
+
+# Strictly countable singular academic head nouns safe for OP-1b definite-article restoration (FLU-6)
+_COUNTABLE_SINGULAR_NOUNS = frozenset({
+    "algorithm", "allocator", "arbitration", "architecture", "audit", "backend",
+    "baseline", "batch", "benchmark", "block", "bound", "bridge", "budget",
+    "buffer", "cache", "cap", "ceiling", "channel", "check", "chip", "circuit",
+    "classifier", "clinic", "cluster", "cohort", "compiler", "component",
+    "condition", "configuration", "constraint", "construction", "controller",
+    "corridor", "coupler", "criterion", "cycle", "dataset", "decoder",
+    "deployment", "detector", "device", "domain", "edge", "element", "encoder",
+    "environment", "epoch", "estimator", "experiment", "feature", "fleet",
+    "fold", "framework", "gap", "gate", "gateway", "graph", "grid", "hospital",
+    "implementation", "index", "instance", "interval", "kernel", "lattice",
+    "layer", "layout", "limit", "link", "margin", "matrix", "mechanism",
+    "method", "metric", "model", "module", "monitor", "node", "objective",
+    "optimizer", "parameter", "partition", "pass", "path", "patient", "pattern",
+    "penalty", "phase", "pipeline", "plan", "policy", "predictor", "procedure",
+    "processor", "profile", "protocol", "pulse", "qubit", "queue", "rate",
+    "ratio", "regime", "region", "register", "residual", "round", "route",
+    "router", "run", "sample", "sampler", "scanner", "scenario", "schedule",
+    "scheduler", "score", "segment", "selector", "sequence", "setting", "signal",
+    "slot", "solver", "span", "split", "stage", "step", "strategy", "stream",
+    "structure", "study", "subgroup", "surrogate", "sweep", "system", "table",
+    "target", "threshold", "topology", "tracker", "tree", "trial", "unit",
+    "variable", "verifier", "window", "workflow", "zone",
+})
+
+# Safe prenominal adjectives/modifiers that can sit between `the` and a countable singular noun
+_SAFE_PRENOMINAL_MODS = frozenset({
+    "active", "adaptive", "additional", "adjacent", "aggregate", "analytic",
+    "analytical", "asymmetric", "automated", "available", "average", "balanced",
+    "base", "baseline", "calibrated", "canonical", "central", "classical",
+    "clean", "clinical", "combined", "common", "compact", "complete", "concrete",
+    "conditional", "conformal", "consistent", "constant", "contiguous",
+    "continuous", "core", "coupled", "current", "custom", "default", "dense",
+    "derived", "deterministic", "diagnostic", "direct", "discrete", "disjoint",
+    "distributed", "dominant", "downstream", "dual", "dynamic", "effective",
+    "empirical", "enclosing", "entire", "exact", "existing", "experimental",
+    "external", "fast", "final", "finite", "fixed", "flat", "forward", "free",
+    "full", "functional", "general", "global", "hardware", "held", "high",
+    "hybrid", "ideal", "independent", "initial", "inline", "inner", "input",
+    "integrated", "internal", "iterative", "joint", "large", "latent", "leading",
+    "linear", "live", "local", "long", "low", "lower", "main", "matched",
+    "maximum", "mean", "measured", "median", "minimum", "mixed", "modular",
+    "monotonic", "native", "natural", "nearest", "neighboring", "neutral",
+    "nominal", "normalized", "observed", "offline", "online", "operational",
+    "optimal", "original", "outer", "output", "overall", "overlapping",
+    "parallel", "partial", "passive", "patched", "peak", "periodic", "physical",
+    "pooled", "posterior", "practical", "predicted", "preliminary", "primary",
+    "prior", "probabilistic", "proposed", "prospective", "quantum", "quiet",
+    "random", "raw", "readout", "real", "recent", "reduced", "reference",
+    "relative", "remaining", "reported", "residual", "resulting", "reverse",
+    "revised", "robust", "rolling", "running", "safe", "sampled", "scaled",
+    "secondary", "selected", "selective", "separate", "sequential", "shallow",
+    "shared", "short", "silent", "simple", "simulated", "single", "small",
+    "smooth", "source", "sparse", "specific", "staged", "standard",
+    "standardized", "static", "statistical", "steady", "strict", "strong",
+    "structural", "subsequent", "surrogate", "symmetric", "synthetic", "system",
+    "target", "technical", "temporal", "terminal", "test", "tight", "total",
+    "trained", "training", "underlying", "unified", "uniform", "unseen",
+    "updated", "upper", "upstream", "validated", "validation", "verified",
+    "weighted", "whole", "wide", "worst",
+    # Technical noun pre-modifiers that pair cleanly with countable heads (e.g. `control flow` excluded since flow is uncountable, `calibration budget` included)
+    "admission", "allocation", "arbitration", "batch", "calibration", "circuit",
+    "coherence", "compilation", "conformal", "control", "crosstalk", "deferral",
+    "depth", "device", "error", "evaluation", "execution", "feedback", "fleet",
+    "gate", "hospital", "latency", "layout", "leakage", "measurement", "memory",
+    "mitigation", "noise", "parameter", "prediction", "queue", "qubit",
+    "readout", "resource", "routing", "runtime", "safety", "scanner",
+    "scheduling", "search", "selection", "simulation", "solver", "stall",
+    "state", "swap", "telemetry", "throughput", "timing", "triage",
+    "truncation", "verification", "window", "workload",
+})
+
+_DETERMINER_OR_QUANTIFIER_WORDS = frozenset({
+    "the", "a", "an", "this", "that", "these", "those", "each", "every", "any",
+    "some", "no", "all", "both", "several", "many", "few", "most", "more",
+    "less", "other", "another", "such", "its", "their", "our", "his", "her",
+    "my", "your", "whose", "which", "what", "one", "two", "three", "four",
+    "five", "six", "seven", "eight", "nine", "ten", "zero", "per",
+})
+
+# Fixed idiomatic preposition + noun collocations where inserting `the` is ungrammatical
+_FIXED_PREP_NOUN_IDIOMS = frozenset({
+    ("in", "place"), ("in", "part"), ("in", "turn"), ("in", "line"),
+    ("in", "order"), ("in", "fact"), ("in", "practice"), ("in", "general"),
+    ("in", "contrast"), ("in", "particular"), ("in", "addition"),
+    ("in", "summary"), ("in", "brief"), ("in", "effect"), ("in", "theory"),
+    ("in", "detail"), ("in", "full"), ("in", "shadow"), ("in", "time"),
+    ("in", "mode"), ("in", "flow"), ("in", "batch"), ("in", "lockstep"),
+    ("by", "hand"), ("by", "design"), ("by", "default"), ("by", "contrast"),
+    ("on", "average"), ("on", "hardware"), ("on", "disk"), ("on", "chip"),
+    ("at", "scale"), ("at", "runtime"), ("at", "rest"), ("at", "once"),
+    ("for", "example"), ("for", "instance"), ("under", "review"),
+    ("under", "load"), ("without", "delay"), ("without", "loss"),
+    ("with", "respect"), ("from", "scratch"), ("to", "date"), ("to", "scale"),
 })
 
 # Kobak (2025) & WP:AISIGNS inflated LLM vocabulary -> crisp neutral academic equivalents
@@ -702,6 +825,9 @@ class DecompressionProfile:
     enable_opener_diversify: bool = True
     forbid_contractions: bool = True
     max_unpacks_per_sentence: int = 3
+    enable_article_restore: bool = True
+    enable_op9_clause_inversion: bool = True
+    enable_op4b_parallel_break: bool = True
 
 
 def build_decompression_profile(
@@ -755,6 +881,9 @@ def build_decompression_profile(
             enable_opener_diversify=False,
             forbid_contractions=forbid_contractions,
             max_unpacks_per_sentence=1,
+            enable_article_restore=False,
+            enable_op9_clause_inversion=False,
+            enable_op4b_parallel_break=False,
         )
     if s == "balanced":
         return DecompressionProfile(
@@ -775,6 +904,9 @@ def build_decompression_profile(
             enable_opener_diversify=True,
             forbid_contractions=forbid_contractions,
             max_unpacks_per_sentence=2,
+            enable_article_restore=True,
+            enable_op9_clause_inversion=True,
+            enable_op4b_parallel_break=True,
         )
     if s == "maximum":
         return DecompressionProfile(
@@ -795,6 +927,9 @@ def build_decompression_profile(
             enable_opener_diversify=True,
             forbid_contractions=forbid_contractions,
             max_unpacks_per_sentence=5,
+            enable_article_restore=True,
+            enable_op9_clause_inversion=True,
+            enable_op4b_parallel_break=True,
         )
     # Default: enhanced
     return DecompressionProfile(
@@ -815,6 +950,9 @@ def build_decompression_profile(
         enable_opener_diversify=True,
         forbid_contractions=forbid_contractions,
         max_unpacks_per_sentence=4,
+        enable_article_restore=True,
+        enable_op9_clause_inversion=True,
+        enable_op4b_parallel_break=True,
     )
 
 
@@ -1042,7 +1180,26 @@ def _has_finite_verb(clause: str) -> bool:
         r"suggests?|suggested|accounts?|accounted|retains?|retained|provides?|provided|reflects?|reflected|"
         r"absorbs?|absorbed|recovers?|recovered|incorporates?|incorporated|motivated|drives?|drove|"
         r"enables?|enabled|relies|relied|faces?|faced|ran|run|runs|exhibits?|exhibited|summarizes?|"
-        r"summarized|compares?|compared|performs?|performed|measures?|measured|re-?uploads?)\b",
+        r"summarized|compares?|compared|performs?|performed|measures?|measured|re-?uploads?|"
+        r"lets?|allows?|incurs?|protects?|degrades?|shortens?|lengthens?|hurts?|hurt|helps?|avoids?|"
+        r"prevents?|causes?|triggers?|induces?|yields?|delivers?|creates?|generates?|introduces?|"
+        r"eliminates?|removes?|replaces?|updates?|adjusts?|adapts?|selects?|assigns?|maps?|places?|"
+        r"schedules?|executes?|compiles?|prepares?|stabilizes?|mitigates?|suppresses?|amplifies?|"
+        r"shifts?|changes?|varies|differs?|exceeds?|matches?|outperforms?|lags?|fails?|succeeds?|"
+        r"scales?|grows?|drops?|rises?|declines?|occurs?|arises?|emerges?|persists?|depends?|"
+        r"governs?|dominates?|determines?|controls?|shapes?|affects?|impacts?|alters?|breaks?|"
+        r"preserves?|costs?|takes?|adds?|loses?|gains?|wins?|leaves?|sets?|puts?|brings?|moves?|"
+        r"turns?|leads?|sends?|returns?|reports?|notes?|observes?|reveals?|verifies|ensures?|"
+        r"enforces?|guarantees?|blocks?|stalls?|slows?|speeds?|accelerates?|extends?|expands?|"
+        r"shrinks?|narrows?|widens?|lowers?|raises?|lifts?|pushes?|pulls?|balances?|aligns?|"
+        r"couples?|links?|binds?|splits?|merges?|combines?|pairs?|separates?|isolates?|partitions?|"
+        r"filters?|prunes?|caps?|clips?|truncates?|constrains?|restricts?|penalizes?|rewards?|"
+        r"weights?|normalizes?|calibrates?|optimizes?|minimizes?|maximizes?|approximates?|"
+        r"estimates?|predicts?|classifies|detects?|identifies|locates?|extracts?|parses?|"
+        r"encodes?|decodes?|transforms?|converts?|projects?|translates?|follows?|"
+        r"flattens?|broadens?|smooths?|elevates?|depresses?|inflates?|deflates?|dampens?|"
+        r"disrupts?|corrupts?|distorts?|decomposes?|restructures?|reorders?|inverts?|"
+        r"reverses?|unwinds?|unpacks?|restores?|starves?|stuffs?|demolishes?)\b",
         clause,
         re.IGNORECASE,
     ):
@@ -1527,7 +1684,7 @@ def _op1_analytic_unpack_sentence(
 
     s = _safe_step(s, _unpack_possessive(s))
 
-    # 2. Participial / suffixed non-protected hyphenated modifiers (FLU-1 & FLU-5 hardened: ZERO backtracking split!)
+    # 2. V3.1 OP-1b General Non-Protected Hyphen-Compound Unwinder (FLU-1 & FLU-5 hardened: ZERO backtracking split!)
     def _unpack_hyphen_suffixes(seg: str) -> str:
         nonlocal edits
         suf_map = {
@@ -1541,21 +1698,66 @@ def _op1_analytic_unpack_sentence(
             "related": "related to",
             "specific": "specific to",
             "dependent": "dependent on",
+            "conditioned": "conditioned on",
+            "scaled": "scaled by",
+            "weighted": "weighted by",
+            "limited": "limited by",
+            "bounded": "bounded by",
+            "constrained": "constrained by",
+            "gated": "gated by",
+            "controlled": "controlled by",
+            "indexed": "indexed by",
+            "aligned": "aligned with",
+            "coupled": "coupled with",
+            "matched": "matched to",
+            "triggered": "triggered by",
+            "normalized": "normalized by",
+            "calibrated": "calibrated to",
+            "optimized": "optimized for",
+            "shaped": "shaped by",
+            "induced": "induced by",
+            "assisted": "assisted by",
+            "informed": "informed by",
+            "aware": "aware of",
             "free": "without",
         }
-        # Match strictly without backtracking lookahead; inspect trailing context in Python!
+        # Relative-clause `-ing` compound heads (agreement-aware: `trace-preserving maps` -> `maps that preserve trace`)
+        ing_rel_map = {
+            "preserving": ("preserves", "preserve"),
+            "reducing": ("reduces", "reduce"),
+            "avoiding": ("avoids", "avoid"),
+            "limiting": ("limits", "limit"),
+            "mitigating": ("mitigates", "mitigate"),
+            "bounding": ("bounds", "bound"),
+        }
+        all_sufs = "|".join(sorted(set(suf_map.keys()) | set(ing_rel_map.keys()), key=len, reverse=True))
+        # Match lowercase or Title-case initial stem (never ALL-CAPS or mixed-case symbols like RT-qPCR)
         pat = re.compile(
-            r"(?<![A-Za-z0-9_\-])([a-z]{3,})-(driven|based|oriented|guided|balanced|authenticated|relevant|related|specific|dependent|free)\s+"
+            rf"(?<![A-Za-z0-9_\-])([A-Za-z][a-z]{{2,}})-({all_sufs})\s+"
             r"([a-z]{4,}(?:\s+[a-z]{4,})?)(?![A-Za-z0-9_\-])"
         )
+        # Non-noun verbs/auxiliaries/function words that must never be treated as the modified noun
+        _non_nouns = {
+            "is", "are", "was", "were", "have", "has", "had", "will", "would", "could",
+            "should", "must", "that", "which", "when", "where", "while", "with", "from",
+            "into", "onto", "over", "under", "than", "then", "also", "only", "very",
+            "more", "most", "less", "both", "each", "been", "being", "they", "them",
+        }
 
         def _repl_suf(m: re.Match[str]) -> str:
             nonlocal edits
             if edits >= cap:
                 return m.group(0)
-            stem, suf, noun = m.group(1), m.group(2), m.group(3)
-            if f"{stem}-{suf}" in _PROTECTED_TECH_COMPOUNDS:
+            stem_raw, suf, noun = m.group(1), m.group(2), m.group(3)
+            stem_low = stem_raw.lower()
+            comp_low = f"{stem_low}-{suf}"
+            if comp_low in _PROTECTED_TECH_COMPOUNDS or stem_low in _PROTECTED_HYPHEN_PREFIXES:
                 return m.group(0)
+            n_words = noun.split()
+            if n_words[0] in _non_nouns:
+                return m.group(0)
+            was_cap = stem_raw[0].isupper()
+
             if suf == "free":
                 free_nouns = {
                     "controls", "control", "models", "model", "baselines", "baseline",
@@ -1563,29 +1765,35 @@ def _op1_analytic_unpack_sentence(
                     "methods", "method", "pipelines", "pipeline", "features", "signals",
                     "metrics", "tests", "layers", "circuits", "benchmarks", "variants",
                 }
-                first_n = noun.split()[0]
+                first_n = n_words[0]
                 if first_n not in free_nouns:
                     return m.group(0)
-                if len(noun.split()) == 2 and noun.split()[1] not in free_nouns:
+                if len(n_words) == 2 and n_words[1] not in free_nouns:
                     noun = first_n
-                    tail = " " + m.group(3).split()[1]
-                    check_after = m.group(3).split()[1] + seg[m.end():]
+                    tail = " " + n_words[1]
+                    check_after = n_words[1] + seg[m.end():]
                 else:
                     tail = ""
                     check_after = seg[m.end():]
                 if re.match(r"^\s*(?:of|by|on|to|in|for|without)\b", check_after, re.IGNORECASE):
                     return m.group(0)
                 edits += 1
-                return f"{noun} without {stem}{tail}"
+                head_out = _capitalize_clause_start(noun) if was_cap else noun
+                return f"{head_out} without {stem_low}{tail}"
+
             after_seg = seg[m.end():]
-            n_words = noun.split()
             compound_heads = {
                 "regression", "mechanism", "mechanisms", "conditions", "optimization",
                 "models", "model", "methods", "method", "checks", "workflows", "workflow",
                 "pipelines", "pipeline", "strategies", "strategy", "features", "metrics",
-                "layer", "system", "framework", "policy", "protocol", "approach", "analysis",
+                "layer", "layers", "system", "systems", "framework", "policy", "policies",
+                "protocol", "protocols", "approach", "analysis", "arbitration", "stalls",
+                "stall", "schedules", "schedule", "scheduling", "routing", "layouts",
+                "layout", "updates", "update", "estimates", "estimate", "scores", "score",
+                "transfers", "loops", "resets", "delays", "maps", "channels", "circuits",
+                "compilation", "preparation", "execution", "allocation", "controls",
             }
-            if len(n_words) == 2 and n_words[1] not in _HEAD_NOUN_PREP and n_words[1] not in compound_heads:
+            if len(n_words) == 2 and n_words[1] not in _HEAD_NOUN_PREP and n_words[1] not in compound_heads and n_words[1] not in _COUNTABLE_SINGULAR_NOUNS:
                 noun = n_words[0]
                 tail = " " + n_words[1]
                 check_after = n_words[1] + after_seg
@@ -1599,10 +1807,41 @@ def _op1_analytic_unpack_sentence(
                 nxt_w = re.match(r"^\s+([a-z]{4,})\b", after_seg).group(1)
                 if nxt_w in compound_heads or nxt_w in _HEAD_NOUN_PREP:
                     return m.group(0)
+            head_out = _capitalize_clause_start(noun) if was_cap else noun
+            if suf in ing_rel_map:
+                v_sg, v_pl = ing_rel_map[suf]
+                verb = v_pl if _is_plural_np(noun) else v_sg
+                edits += 1
+                return f"{head_out} that {verb} {stem_low}{tail}"
             edits += 1
-            return f"{noun} {suf_map[suf]} {stem}{tail}"
+            return f"{head_out} {suf_map[suf]} {stem_low}{tail}"
 
-        return pat.sub(_repl_suf, seg)
+        out = pat.sub(_repl_suf, seg)
+
+        # Secondary V3.1 OP-1b ad-hoc non-protected modifier-stack unwindings
+        if edits < cap and profile.strength in ("balanced", "enhanced", "maximum"):
+            adhoc_hyphen_subs: list[tuple[re.Pattern[str], str]] = [
+                (re.compile(rf"{_L}(fixed-site)\s+(compilation|routing|mapping|execution|placement){_R}", re.IGNORECASE), r"\2 at fixed sites"),
+                (re.compile(rf"{_L}(free-layout)\s+(state\s+preparation|preparation|compilation|routing|execution){_R}", re.IGNORECASE), r"\2 with a free layout"),
+                (re.compile(rf"{_L}(mixed-workload)\s+(scheduling|benchmarks|runs|execution|batches|queues){_R}", re.IGNORECASE), r"\2 for mixed workloads"),
+                (re.compile(rf"{_L}(dual-layer)\s+(architecture|design|mitigation|framework|structure|scheme|control){_R}", re.IGNORECASE), r"\2 with two layers"),
+                (re.compile(rf"{_L}(single-batch)\s+(isolations|runs|trials|measurements|audits|evaluations){_R}", re.IGNORECASE), r"\2 within a single batch"),
+                (re.compile(rf"{_L}(dirty-state)\s+(resets|mitigation|preparation|circuits|initialization){_R}", re.IGNORECASE), r"\2 from dirty states"),
+            ]
+            for h_pat, h_repl in adhoc_hyphen_subs:
+                if edits >= cap:
+                    break
+                m_h = h_pat.search(out)
+                if not m_h:
+                    continue
+                if m_h.group(1).lower() in _PROTECTED_TECH_COMPOUNDS:
+                    continue
+                repl_str = h_pat.sub(h_repl, m_h.group(0), count=1)
+                if m_h.group(0)[0].isupper():
+                    repl_str = _capitalize_clause_start(repl_str)
+                out = out[: m_h.start()] + repl_str + out[m_h.end():]
+                edits += 1
+        return out
 
     s = _safe_step(s, _apply_outside_sentinels(s, _unpack_hyphen_suffixes))
 
@@ -1834,6 +2073,213 @@ def _op1_analytic_unpack_sentence(
 
 
 # ---------------------------------------------------------------------------
+# V3.1 OP-1b Offline Definite-Article Restorer & FLU-6 Guard
+# ---------------------------------------------------------------------------
+
+def _flu6_guard_articles(text: str) -> str:
+    """FLU-6 Guard: guarantee ZERO doubled/conflicting determiners or broken sentinel determiners."""
+    def _clean_seg(seg: str) -> str:
+        # Collapse accidental double articles (`the the`, `a the`, `the a`, `an the`, `the an`, `a a`, `an an`)
+        out = re.sub(
+            r"\b(the|a|an)\s+(?:the|a|an)\b",
+            lambda m: m.group(1),
+            seg,
+            flags=re.IGNORECASE,
+        )
+        # Collapse `this/that/these/those/each/every/our/their/its/any/some/no/such/another/both + the/a/an`
+        out = re.sub(
+            r"\b(this|that|these|those|each|every|our|their|its|his|her|my|your|any|some|no|such|another|both)\s+(?:the|a|an)\b",
+            r"\1",
+            out,
+            flags=re.IGNORECASE,
+        )
+        # Collapse `the/a/an + this/that/these/those/each/every/our/their/its/another`
+        out = re.sub(
+            r"\b(?:the|a|an)\s+(this|that|these|those|each|every|our|their|its|his|her|my|your|another)\b",
+            r"\1",
+            out,
+            flags=re.IGNORECASE,
+        )
+        return out
+
+    out = _apply_outside_sentinels(text, _clean_seg)
+    return _safe_step(text, _fix_indefinite_articles(out))
+
+
+def _op1b_restore_articles_sentence(
+    sent: str,
+    profile: DecompressionProfile,
+    sentinel_map: dict[str, str] | None = None,
+    variant_idx: int = 0,
+) -> str:
+    """V3.1 OP-1b offline bare-singular-NP definite-article restorer (FLU-6 & sentinel-safe).
+
+    Restores natural `the` before bare singular countable academic head nouns in:
+      1. Prepositional phrases (`under fixed calibration budget` -> `under the fixed calibration budget`)
+      2. Sentence-initial bare singular NPs (`Arbitration conditioned on calibration ...` -> `The arbitration conditioned on calibration ...`)
+    Never inserts double determiners, never alters text inside `⟦...⟧` sentinels, and never inserts `the ⟦MATH/NUM/CITE/REF⟧`.
+    """
+    if not profile.enable_article_restore:
+        return sent
+    s = sent.strip()
+    if not s or re.match(r"^(?:Index\s+Terms\s*—|Keywords\s*:)", s, re.IGNORECASE):
+        return sent
+
+    max_insertions = 3 if profile.strength == "balanced" else (6 if profile.strength == "maximum" else 5)
+    inserted = 0
+
+    # 1. Preposition + optional 0-2 safe prenominal modifiers (incl. protected hyphenated adjectives) + strictly countable singular head noun
+    #    Match preposition + lookahead tokens cleanly in Python (avoids greedy swallowing of trailing prepositions!)
+    prep_only_pat = re.compile(
+        r"(?<![A-Za-z0-9_\-])(in|on|at|for|by|under|within|across|via|through|from|into|of|with|during|after|before|against|toward)([ \t]+)",
+        re.IGNORECASE,
+    )
+    _tok_seq_re = re.compile(r"^([a-z]{2,}(?:-[a-z]{2,})?(?:[ \t]+[a-z]{2,}(?:-[a-z]{2,})?){0,2})")
+    _valid_right_follow = re.compile(
+        r"^(?:\s*[,.;:\)\]]|\s+(?:of|in|on|for|with|by|from|to|at|across|under|within|during|before|after|via|through|"
+        r"that|which|where|when|while|whereas|because|although|though|since|once|if|unless|until|so|and|or|yet|but|"
+        r"is|are|was|were|has|have|had|can|could|may|might|must|will|would|should|"
+        r"conditioned|scaled|driven|based|guided|bounded|limited|constrained|weighted|triggered|aligned|coupled|normalized|calibrated|optimized)\b)",
+        re.IGNORECASE,
+    )
+
+    def _is_safe_mod(mw: str) -> bool:
+        return (mw in _SAFE_PRENOMINAL_MODS) or (mw in _PROTECTED_TECH_COMPOUNDS)
+
+    def _restore_prep_np(seg: str) -> str:
+        nonlocal inserted
+        out_parts: list[str] = []
+        last = 0
+        for m in prep_only_pat.finditer(seg):
+            if inserted >= max_insertions:
+                break
+            if m.start() < last:
+                continue
+            if m.start() > 0 and seg[m.start() - 1] == "-":
+                continue
+            prep_raw, sp_raw = m.group(1), m.group(2)
+            prep_low = prep_raw.lower()
+            rem = seg[m.end():]
+            if not rem or rem.startswith("⟦") or rem[0].isupper():
+                continue
+            m_seq = _tok_seq_re.match(rem)
+            if not m_seq:
+                continue
+            cand_words = m_seq.group(1).split()
+            if not cand_words or cand_words[0] in _DETERMINER_OR_QUANTIFIER_WORDS:
+                continue
+            # Try candidate NP spans of length 3, 2, 1 (longest valid countable-head span wins)
+            chosen_end: int | None = None
+            chosen_words: list[str] | None = None
+            # Compute character end offsets for prefixes of 1..len(cand_words)
+            tok_matches = list(re.finditer(r"[a-z]{2,}(?:-[a-z]{2,})?", m_seq.group(1)))
+            for k in range(len(tok_matches), 0, -1):
+                sub_words = [tm.group(0) for tm in tok_matches[:k]]
+                end_in_rem = tok_matches[k - 1].end()
+                after_sub = rem[end_in_rem:]
+                if after_sub.startswith(("-", "⟦")) or re.match(r"^\s+⟦", after_sub):
+                    continue
+                if (prep_low, sub_words[0]) in _FIXED_PREP_NOUN_IDIOMS or (prep_low, sub_words[-1]) in _FIXED_PREP_NOUN_IDIOMS:
+                    continue
+                head = sub_words[-1]
+                mods = sub_words[:-1]
+                if head not in _COUNTABLE_SINGULAR_NOUNS:
+                    continue
+                if any(not _is_safe_mod(mw) for mw in mods):
+                    continue
+                if not _valid_right_follow.match(after_sub):
+                    continue
+                if len(sub_words) == 1 and prep_low == "by" and head in {"batch", "circuit", "sample", "cohort", "step", "stage", "phase"}:
+                    continue
+                chosen_end = m.end() + end_in_rem
+                chosen_words = sub_words
+                break
+            if chosen_end is None or chosen_words is None:
+                continue
+            np_raw = seg[m.end():chosen_end]
+            out_parts.append(seg[last : m.start()])
+            out_parts.append(f"{prep_raw}{sp_raw}the {np_raw}")
+            last = chosen_end
+            inserted += 1
+        out_parts.append(seg[last:])
+        return "".join(out_parts)
+
+    s = _safe_step(s, _apply_outside_sentinels(s, _restore_prep_np))
+
+    # 2. Sentence-initial (or post-comma main-clause) bare singular countable NP
+    #    `Arbitration conditioned on ...` -> `The arbitration conditioned on ...`
+    #    `Baseline controller preserves ...` -> `The baseline controller preserves ...`
+    if inserted < max_insertions and not s.startswith("⟦"):
+        m_init = re.match(
+            r"^([A-Z][a-z]{2,}(?:\s+[a-z]{3,}){0,2}?)\s+"
+            r"(is|was|has|can|may|will|should|must|shows|reduces|improves|increases|keeps|limits|tracks|routes|bounds|"
+            r"requires|produces|achieves|reaches|maintains|preserves|confirms|establishes|supports|handles|avoids|prevents|"
+            r"cuts|holds|remains|stays|falls|rises|drops|grows|depends|relies|operates|runs|performs|varies|differs|"
+            r"exceeds|matches|follows|protects|degrades|shortens|lengthens|incurs|yields|delivers|triggers|controls|governs|"
+            r"conditioned|scaled|driven|based|guided|bounded|limited|constrained|weighted|that|which|of|for|in|on|across|under|within)\b(.*)$",
+            s,
+        )
+        if m_init:
+            lead_np, follow_w, rest_s = m_init.groups()
+            np_toks = lead_np.split()
+            first_low = np_toks[0].lower()
+            head_low = np_toks[-1].lower()
+            mods_low = [w.lower() for w in np_toks[:-1]]
+            skip_proper = {
+                "Phase", "Stage", "Table", "Figure", "Section", "Equation", "Algorithm",
+                "Model", "Method", "Group", "Cohort", "Type", "Silent", "Baseline",
+            }
+            is_label_num = bool(re.match(r"^(?:Phase|Stage|Table|Figure|Section|Type|Group|Model)\b", lead_np)) and len(np_toks) == 1
+            if (
+                not is_label_num
+                and first_low not in _DETERMINER_OR_QUANTIFIER_WORDS
+                and first_low not in {"in", "on", "at", "for", "by", "under", "within", "across", "from", "into", "with", "without", "during", "after", "before", "while", "whereas", "although", "because", "when", "if", "since", "once", "only", "however", "therefore", "thus", "hence"}
+                and head_low in _COUNTABLE_SINGULAR_NOUNS
+                and all(_is_safe_mod(mw) for mw in mods_low)
+                and (np_toks[0] not in skip_proper or len(np_toks) >= 2)
+                and not lead_np.startswith("Silent shadow")
+            ):
+                lowered_np = _lowercase_clause_start(lead_np, sentinel_map)
+                cand = f"The {lowered_np} {follow_w}{rest_s}"
+                s = _safe_step(s, cand)
+                inserted += 1
+
+    # 3. Mid-sentence clause-subject bare singular NP after `, ` (e.g., `Because ..., baseline controller preserves ...` -> `Because ..., the baseline controller preserves ...`)
+    if inserted < max_insertions:
+        m_mid_subj = re.compile(
+            r"(,\s+)([a-z]{3,}(?:\s+[a-z]{3,}){0,2}?)\s+"
+            r"(is|was|has|can|may|will|should|must|shows|reduces|improves|increases|keeps|limits|tracks|routes|bounds|"
+            r"requires|produces|achieves|reaches|maintains|preserves|confirms|establishes|supports|handles|avoids|prevents|"
+            r"cuts|holds|remains|stays|falls|rises|drops|grows|depends|relies|operates|runs|performs|protects|degrades|shortens|"
+            r"conditioned|scaled|driven|based|guided|bounded|limited|constrained|weighted)\b"
+        )
+
+        def _restore_mid_subj(seg: str) -> str:
+            nonlocal inserted
+            def _repl_ms(m: re.Match[str]) -> str:
+                nonlocal inserted
+                if inserted >= max_insertions:
+                    return m.group(0)
+                comma_sp, np_txt, verb_w = m.group(1), m.group(2), m.group(3)
+                toks = np_txt.split()
+                if not toks or toks[0] in _DETERMINER_OR_QUANTIFIER_WORDS:
+                    return m.group(0)
+                if toks[0] in {"and", "or", "but", "yet", "so", "for", "nor", "while", "whereas", "which", "that", "who", "where", "when", "because", "although", "if", "since", "as", "then", "also", "still", "only"}:
+                    return m.group(0)
+                head = toks[-1]
+                mods = toks[:-1]
+                if head not in _COUNTABLE_SINGULAR_NOUNS or any(not _is_safe_mod(mw) for mw in mods):
+                    return m.group(0)
+                inserted += 1
+                return f"{comma_sp}the {np_txt} {verb_w}"
+            return m_mid_subj.sub(_repl_ms, seg, count=1)
+
+        s = _safe_step(s, _apply_outside_sentinels(s, _restore_mid_subj))
+
+    return _flu6_guard_articles(s)
+
+
+# ---------------------------------------------------------------------------
 # OP-2 / OP-5: Clause Fronting, De-Fronting, Antithesis & Tricolon Restructure
 # ---------------------------------------------------------------------------
 
@@ -1940,7 +2386,62 @@ def _op2_antithesis_and_clauses(
             s = _safe_step(s, new_body + term_punct)
             body = s[:-1] if term_punct and s.endswith(term_punct) else s
 
-    # 2. Safe Clause Movement (OP-2 / OP-5)
+    # 1c. V3.1 OP-4b Symmetric Parallelism Demolition (`despite X-ing ... despite Y-ing`, `X without A..., and Y without C...`)
+    if profile.enable_op4b_parallel_break:
+        despite_hits = list(re.finditer(r"\bdespite\s+[a-z]{3,}ing\b", body, re.IGNORECASE))
+        if len(despite_hits) >= 2:
+            # Vary the second `despite <V-ing>` to `even while <V-ing>` (exact concessive polarity!)
+            # and split at an intervening `, and ` if both halves have finite verbs!
+            second_m = despite_hits[1]
+            second_phrase = second_m.group(0)
+            varied_second = re.sub(r"^despite\b", "even while", second_phrase, flags=re.IGNORECASE)
+            cand_body = body[: second_m.start()] + varied_second + body[second_m.end():]
+            m_mid_and = re.search(r",\s+and\s+", cand_body[despite_hits[0].end() : second_m.start()])
+            if m_mid_and:
+                split_at = despite_hits[0].end() + m_mid_and.start()
+                split_end = despite_hits[0].end() + m_mid_and.end()
+                l_half = cand_body[:split_at].strip()
+                r_half = cand_body[split_end:].strip()
+                if (
+                    _has_balanced_delims(l_half)
+                    and _has_balanced_delims(r_half)
+                    and len(l_half.split()) >= 6
+                    and len(r_half.split()) >= 6
+                    and _has_finite_verb(l_half)
+                    and _has_finite_verb(r_half)
+                    and _safe_sentence_opener_ok(r_half, sentinel_map)
+                ):
+                    cand_split = f"{l_half}. {_capitalize_clause_start(r_half)}{term_punct}"
+                    if _safe_step(s, cand_split) != s:
+                        return cand_split
+            cand_var = f"{cand_body}{term_punct}"
+            if _safe_step(s, cand_var) != s:
+                s = cand_var
+                body = s[:-1] if term_punct and s.endswith(term_punct) else s
+
+        # Symmetric `X without A ..., and Y without C ...` -> break into two asymmetric sentences
+        without_hits = list(re.finditer(r"\bwithout\s+[A-Za-z0-9_⟦⟧\-]+", body, re.IGNORECASE))
+        if len(without_hits) >= 2:
+            m_mid_and = re.search(r",\s+and\s+", body[without_hits[0].end() : without_hits[1].start()])
+            if m_mid_and:
+                split_at = without_hits[0].end() + m_mid_and.start()
+                split_end = without_hits[0].end() + m_mid_and.end()
+                l_half = body[:split_at].strip()
+                r_half = body[split_end:].strip()
+                if (
+                    _has_balanced_delims(l_half)
+                    and _has_balanced_delims(r_half)
+                    and len(l_half.split()) >= 6
+                    and len(r_half.split()) >= 6
+                    and _has_finite_verb(l_half)
+                    and _has_finite_verb(r_half)
+                    and _safe_sentence_opener_ok(r_half, sentinel_map)
+                ):
+                    cand_split = f"{l_half}. {_capitalize_clause_start(r_half)}{term_punct}"
+                    if _safe_step(s, cand_split) != s:
+                        return cand_split
+
+    # 2. Safe Clause Movement & V3.1 OP-9 Bidirectional Clause-Order Inversion (OP-2 / OP-5 / OP-9)
     if profile.enable_clause_reorder:
         moved = False
 
@@ -1983,6 +2484,112 @@ def _op2_antithesis_and_clauses(
                 verb = v_map.get((pp, tense))
                 if verb:
                     cand = f"{ref_np} {verb} {_lowercase_clause_start(subj_np, sentinel_map)}{term_punct}"
+                    if _safe_step(s, cand) != s:
+                        s = cand
+                        body = s[:-1] if term_punct and s.endswith(term_punct) else s
+                        moved = True
+
+        # 2b-op9a. V3.1 OP-9 Direction 1: Fronted Subordinate Clause Inversion
+        # `Because/Although/Though/Whereas/When/While/Since/Once <subord>, <main>.` -> `<Main> because/when/... <subord>.`
+        if not moved and profile.enable_op9_clause_inversion and term_punct != ":":
+            m_sub_front = re.match(
+                r"^(Because|Although|Though|Whereas|When|While|Since|Once)\s+"
+                r"([^,.;!?]{10,145}?),\s+(.{12,})$",
+                body,
+            )
+            if m_sub_front:
+                conj_raw, sub_c, main_c = m_sub_front.groups()
+                conj_low = conj_raw.lower()
+                first_m = re.match(r"^([A-Za-z]+)", main_c)
+                m_dangling = bool(first_m and first_m.group(1).lower() in _DANGLING_REF_STARTS)
+                m_cite_tail = re.search(r"(\s+⟦CITE_\d{3}⟧)\s*$", main_c)
+                cite_tail = m_cite_tail.group(1) if m_cite_tail else ""
+                main_core = main_c[: m_cite_tail.start()].rstrip() if m_cite_tail else main_c
+                has_nested_sub = bool(
+                    re.search(
+                        r"(?:,\s*(?:while|whereas|although|which|showing|indicating)\b|"
+                        r"\b(?:because|since|although|whereas|so\s+that|unless|until)\b)",
+                        main_core,
+                        re.IGNORECASE,
+                    )
+                )
+                if (
+                    not m_dangling
+                    and not has_nested_sub
+                    and ";" not in main_core
+                    and ":" not in sub_c
+                    and _has_balanced_delims(sub_c)
+                    and _has_balanced_delims(main_core)
+                    and len(sub_c.split()) >= 4
+                    and len(main_core.split()) >= 4
+                    and _has_finite_verb(sub_c)
+                    and _has_finite_verb(main_core)
+                    and _safe_sentence_opener_ok(main_core, sentinel_map)
+                    and not re.match(r"^(?:there\s+(?:is|are|was|were)|it\s+(?:is|was)\b)", main_core, re.IGNORECASE)
+                ):
+                    out_conj = "while" if conj_low == "whereas" else conj_low
+                    sep = ", " if out_conj in {"although", "though", "while"} else " "
+                    cand = (
+                        f"{_capitalize_clause_start(main_core)}{sep}"
+                        f"{out_conj} {_lowercase_clause_start(sub_c, sentinel_map)}{cite_tail}{term_punct}"
+                    )
+                    if _safe_step(s, cand) != s:
+                        s = cand
+                        body = s[:-1] if term_punct and s.endswith(term_punct) else s
+                        moved = True
+
+        # 2b-op9b. V3.1 OP-9 Direction 2: Post-Posed Subordinate Clause Fronting
+        # `<main> because/when/although/though/since/once/if <subord>.` -> `Because/When/Although/... <subord>, <main>.`
+        if not moved and profile.enable_op9_clause_inversion and term_punct != ":":
+            m_sub_tail = re.match(
+                r"^(.{14,}?)(?:,\s+|\s+)(because|when|although|though|since|once|if)\s+([^.;!?]{10,145})$",
+                body,
+                re.IGNORECASE,
+            )
+            if m_sub_tail:
+                main_l, conj_raw, sub_r = m_sub_tail.groups()
+                conj_low = conj_raw.lower()
+                # D5 Polarity & Causality Guard: NEVER front `because`/`since` across negation in `main_l`,
+                # and NEVER front `only if` / `even if`!
+                has_causal_neg = bool(
+                    conj_low in {"because", "since"}
+                    and re.search(
+                        r"\b(?:not|no|never|neither|nor|without|cannot|rarely|seldom|hardly|only|fails?|failed)\b",
+                        main_l,
+                        re.IGNORECASE,
+                    )
+                )
+                is_qualified_if = bool(
+                    conj_low == "if"
+                    and re.search(r"\b(?:only|even|as)\s*$", main_l, re.IGNORECASE)
+                )
+                first_sub = re.match(r"^([A-Za-z]+)", sub_r)
+                sub_dangling = bool(first_sub and first_sub.group(1).lower() in _DANGLING_REF_STARTS)
+                m_cite_tail = re.search(r"(\s+⟦CITE_\d{3}⟧)\s*$", sub_r)
+                cite_tail = m_cite_tail.group(1) if m_cite_tail else ""
+                sub_core = sub_r[: m_cite_tail.start()].rstrip() if m_cite_tail else sub_r
+                # Ensure `sub_core` does not start with `of ` (non-clausal `because of`) and is a real finite clause
+                if (
+                    not has_causal_neg
+                    and not is_qualified_if
+                    and not sub_dangling
+                    and ";" not in main_l
+                    and ";" not in sub_core
+                    and not re.match(r"^of\b", sub_core, re.IGNORECASE)
+                    and "⟦CITE_" not in sub_core
+                    and _has_balanced_delims(main_l)
+                    and _has_balanced_delims(sub_core)
+                    and len(main_l.split()) >= 5
+                    and len(sub_core.split()) >= 4
+                    and _has_finite_verb(main_l)
+                    and _has_finite_verb(sub_core)
+                    and _safe_sentence_opener_ok(sub_core, sentinel_map)
+                    and not re.search(r"(?:,|and|or|but|that|which|than)\s*$", main_l, re.IGNORECASE)
+                ):
+                    cand = (
+                        f"{conj_low.capitalize()} {_lowercase_clause_start(sub_core, sentinel_map)}, "
+                        f"{_lowercase_clause_start(main_l, sentinel_map)}{cite_tail}{term_punct}"
+                    )
                     if _safe_step(s, cand) != s:
                         s = cand
                         body = s[:-1] if term_punct and s.endswith(term_punct) else s
@@ -2301,7 +2908,16 @@ def _try_active_to_passive(
     if "," in re.sub(r"\([^)]*\)", "", obj_np):
         return None
     first_o = obj_np.split()[0].lower()
+    last_o = obj_np.split()[-1].lower().strip(".,;:!?()\"'")
     if first_o in {"that", "how", "whether", "what", "who", "to", "it", "them", "us", "itself", "themselves", "there", "here", "well", "closer", "more", "less", "only", "not"}:
+        return None
+    # Guard against resultative object-complement adjectives (`kept X stable/fixed/intact/unchanged` -> never `X stable were kept`!)
+    if last_o in {
+        "stable", "fixed", "intact", "constant", "low", "high", "small", "large",
+        "clean", "safe", "active", "unchanged", "consistent", "uniform", "bounded",
+        "open", "closed", "separate", "distinct", "identical", "flat", "tight",
+        "narrow", "wide", "short", "long", "shallow", "deep", "empty", "full",
+    }:
         return None
     if re.search(r"\b(?:that|which|because|although|while|whereas)\b", obj_np):
         return None
@@ -2775,25 +3391,28 @@ def _transform_single_line(
     if not sents:
         sents = [working]
 
-    # Step 2: Strategy-calibrated per-sentence OP-1 & OP-2/OP-5
+    # Step 2: Strategy-calibrated per-sentence OP-1/OP-1b & OP-2/OP-4b/OP-5/OP-9
     if variant_idx == 0:
-        # Strategy 0 (`analytic_unpack`): strong OP-1 unpacking + antithesis cleanup + gentle clause movement
+        # Strategy 0 (`analytic_unpack`): strong OP-1/OP-1b unpacking + article restore + OP-4b/OP-2/OP-9 clause movement
         sents = [_op1_analytic_unpack_sentence(sn, profile, variant_idx=0) for sn in sents]
         if profile.strength != "light":
             sents = [_op2_antithesis_and_clauses(sn, profile, sentinel_map, variant_idx=0) for sn in sents]
+        sents = [_op1b_restore_articles_sentence(sn, profile, sentinel_map, variant_idx=0) for sn in sents]
     elif variant_idx == 1:
-        # Strategy 1 (`clause_and_voice`): OP-2 clause fronting/de-fronting -> OP-3 voice -> OP-1 unpacking
+        # Strategy 1 (`clause_and_voice`): OP-2/OP-4b/OP-9 clause inversion -> OP-3 voice -> OP-1/OP-1b unpacking + article restore
         if profile.strength != "light":
             sents = [_op2_antithesis_and_clauses(sn, profile, sentinel_map, variant_idx=1) for sn in sents]
         sents = _op3_rebalance_voice(sents, profile, sentinel_map, variant_idx=1)
         sents = [_op1_analytic_unpack_sentence(sn, profile, variant_idx=1) for sn in sents]
+        sents = [_op1b_restore_articles_sentence(sn, profile, sentinel_map, variant_idx=1) for sn in sents]
     else:
-        # Strategy 2 (`bursty_decompression`): OP-4 burstiness split/merge -> OP-2 -> OP-3 -> OP-1
+        # Strategy 2 (`bursty_decompression`): OP-4 burstiness split/merge -> OP-2/OP-4b/OP-9 -> OP-3 -> OP-1/OP-1b + article restore
         sents = _op4_shape_burstiness(sents, profile, sentinel_map, variant_idx=2)
         if profile.strength != "light":
             sents = [_op2_antithesis_and_clauses(sn, profile, sentinel_map, variant_idx=2) for sn in sents]
         sents = _op3_rebalance_voice(sents, profile, sentinel_map, variant_idx=2)
         sents = [_op1_analytic_unpack_sentence(sn, profile, variant_idx=2) for sn in sents]
+        sents = [_op1b_restore_articles_sentence(sn, profile, sentinel_map, variant_idx=2) for sn in sents]
 
     # Step 3: OP-4 burstiness pass on variants 0 & 1 (enforces hard run-on split on all variants)
     if variant_idx in (0, 1):
@@ -2804,8 +3423,8 @@ def _transform_single_line(
     # Step 4: Readability x Purpose register polish
     joined = _apply_readability_register(joined, profile, variant_idx=variant_idx)
 
-    # Step 5: Safe whitespace & indefinite-article polish
-    joined = _safe_step(joined, _fix_indefinite_articles(joined))
+    # Step 5: FLU-6 determiner guard, safe whitespace & indefinite-article polish
+    joined = _safe_step(joined, _flu6_guard_articles(joined))
     joined = _safe_step(joined, _safe_tidy_whitespace(joined))
 
     # Final sentinel integrity assertion on the whole line

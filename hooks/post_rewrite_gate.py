@@ -25,7 +25,10 @@ if _SRC_DIR.is_dir() and str(_SRC_DIR) not in sys.path:
     sys.path.insert(0, str(_SRC_DIR))
 
 from prose_humanizer.contracts_loader import resolve_preset  # noqa: E402
-from prose_humanizer.detector import score_passage  # noqa: E402
+from prose_humanizer.harness import (  # noqa: E402
+    _score_passage_compat,
+    evaluate_v31_structural_and_compression_gate,
+)
 from prose_humanizer.invariants import verify_span_invariants  # noqa: E402
 from prose_humanizer.io_utils import configure_utf8_stdio, read_json, read_text_utf8  # noqa: E402
 from prose_humanizer.locks_and_freeze import is_latex_text, strip_latex_to_plain  # noqa: E402
@@ -92,15 +95,18 @@ def evaluate_post_rewrite_gate(
     context_after: str = "",
     freeze_terms: list[str] | None = None,
     enforce_target_score: bool = False,
+    enforce_structural_depth: bool = False,
+    doc_white_profile: dict[str, Any] | None = None,
     contracts_dir: str | Path | None = None,
 ) -> dict[str, Any]:
-    """Run fail-closed D1-D10 + preset constraint check and emit structured repair directives on reject."""
+    """Run fail-closed D1-D10 + V3.1 structural-depth/anti-compression/BB-4 preset checks and emit repair directives."""
     resolved = resolve_preset(
         readability=readability,
         purpose=purpose,
         strength=strength,
         voice_policy=voice_policy,
         contracts_dir=contracts_dir,
+        doc_white_profile=doc_white_profile,
     )
 
     ver = verify_span_invariants(
@@ -117,12 +123,49 @@ def evaluate_post_rewrite_gate(
     )
 
     restored = ver["restored_candidate"]
-    restored_plain = strip_latex_to_plain(restored) if is_latex_text(original) else restored
-    sc = score_passage(restored_plain, mode="zero_ml", strip_latex=False)
-    spin_alert = bool(sc["features"]["paraphrase_spin"]["alert"])
-    after_score = float(sc["score_0_100"])
+    is_tex = is_latex_text(original)
+    orig_plain = strip_latex_to_plain(original) if is_tex else original
+    restored_plain = strip_latex_to_plain(restored) if is_tex else restored
+    sc = _score_passage_compat(
+        restored_plain,
+        mode="zero_ml",
+        strip_latex=False,
+        doc_white_profile=doc_white_profile,
+    )
+    mb = ver.get("mode_b_delta") or {}
+    has_seam_context = bool(str(context_before).strip() or str(context_after).strip())
+    if has_seam_context:
+        seam_text = " ".join(p.strip() for p in (context_before, restored_plain, context_after) if p and str(p).strip())
+        seam_sc = _score_passage_compat(
+            seam_text,
+            mode="zero_ml",
+            strip_latex=False,
+            doc_white_profile=doc_white_profile,
+        )
+        seam_p = float(seam_sc["p_risk"])
+        seam_spin = bool(seam_sc["features"]["paraphrase_spin"]["alert"])
+    else:
+        seam_p = float(sc["p_risk"])
+        seam_spin = False
+
+    spin_alert = bool(sc["features"]["paraphrase_spin"]["alert"]) or bool(mb.get("candidate_spin_alert")) or seam_spin
+    after_score = float(sc.get("risk_0_100", sc["score_0_100"]))
     target_score = float(resolved["target_mode_b_score"])
     sty = sc["features"].get("stylometry", {})
+
+    v31_gate = evaluate_v31_structural_and_compression_gate(
+        orig_plain=orig_plain,
+        cand_plain=restored_plain,
+        cand_score=sc,
+        seam_p=seam_p,
+        has_seam_context=has_seam_context,
+        d1_d10_passed=bool(ver["passed"]),
+        spin_alert=spin_alert,
+        resolved_preset=resolved,
+        target_score=target_score,
+        bb4_seam_risk_max=0.42,
+        trigram_jaccard_override=float(ver["trigram_jaccard_vs_original"]),
+    )
 
     preset_violations: list[dict[str, Any]] = []
     if spin_alert:
@@ -137,6 +180,22 @@ def evaluate_post_rewrite_gate(
             "severity": "high",
             "message": f"Mode B score {after_score:.1f}/100 exceeds preset target <= {target_score:.1f}/100.",
         })
+
+    v31_blocking_gates = {"structural_depth", "anti_compression", "cadence", "opener_diversity", "bb4_seam"}
+    v31_structural_failures = [
+        f for f in v31_gate["failures"] if f.get("gate") in v31_blocking_gates
+    ]
+    if enforce_structural_depth:
+        for f in v31_structural_failures:
+            preset_violations.append({
+                "rule": f["rule"],
+                "gate": f["gate"],
+                "severity": "high",
+                "metric": f["metric"],
+                "current": f["current"],
+                "threshold": f["threshold"],
+                "message": f["message"],
+            })
 
     repair_directives: list[str] = []
     for v in ver["violations"]:
@@ -155,6 +214,11 @@ def evaluate_post_rewrite_gate(
         band_advisories.append(
             f"3g-Jaccard={ver['trigram_jaccard_vs_original']:.2f} above preset ceiling {resolved['trigram_jaccard_max']}"
         )
+    if not enforce_structural_depth:
+        for f in v31_structural_failures:
+            band_advisories.append(f"[{f['gate']}:{f['rule']}] {f['message']}")
+    for adv in v31_gate["advisories"]:
+        band_advisories.append(adv)
 
     passed = bool(ver["passed"]) and (len(preset_violations) == 0)
 
@@ -165,7 +229,13 @@ def evaluate_post_rewrite_gate(
         "restored_candidate": restored,
         "after_score_0_100": after_score,
         "target_mode_b_score": target_score,
+        "seam_p_risk": round(seam_p, 4),
         "spin_alert": spin_alert,
+        "enforce_structural_depth": bool(enforce_structural_depth),
+        "v31_gate_passed": bool(v31_gate["passed"]),
+        "v31_gate_failures": v31_gate["failures"],
+        "structural_distance": v31_gate["structural_distance"],
+        "v31_metrics": v31_gate["v31_metrics"],
         "critical_count": ver["critical_count"],
         "high_count": ver["high_count"],
         "warning_count": ver["warning_count"],
@@ -200,6 +270,11 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--locked-json", default=None, help="Optional sentinel/context lock JSON path.")
     parser.add_argument("--freeze-terms", action="append", default=[], help="Custom protected terms (comma-separated or repeatable).")
     parser.add_argument("--enforce-target-score", action="store_true", help="Also fail if Mode B score exceeds preset target.")
+    parser.add_argument(
+        "--enforce-structural-depth",
+        action="store_true",
+        help="Enforce V3.1 fail-closed structural-depth, anti-compression, cadence, and BB-4 seam gates.",
+    )
     parser.add_argument("--contracts-dir", default=None, help="Optional override contracts directory.")
     args = parser.parse_args(argv)
 
@@ -230,6 +305,7 @@ def main(argv: list[str] | None = None) -> int:
     cand_text = _load_text_or_file(str(cand_arg))
 
     sentinel_map = stdin_payload.get("sentinel_map")
+    doc_white_profile = stdin_payload.get("document_white_profile")
     ctx_before = str(stdin_payload.get("context_before") or "")
     ctx_after = str(stdin_payload.get("context_after") or "")
     voice_policy = args.voice_policy
@@ -241,6 +317,8 @@ def main(argv: list[str] | None = None) -> int:
         locked = read_json(args.locked_json)
         if isinstance(locked, dict):
             sentinel_map = locked.get("sentinel_map", sentinel_map)
+            if isinstance(locked.get("document_white_profile"), dict):
+                doc_white_profile = locked["document_white_profile"]
             raw_b = locked.get("context_before_locked_readonly") or locked.get("context_before") or ""
             raw_a = locked.get("context_after_locked_readonly") or locked.get("context_after") or ""
             ctx_before = " ".join(raw_b) if isinstance(raw_b, list) else str(raw_b)
@@ -271,6 +349,10 @@ def main(argv: list[str] | None = None) -> int:
         context_after=ctx_after,
         freeze_terms=freeze_terms or None,
         enforce_target_score=bool(args.enforce_target_score or stdin_payload.get("enforce_target_score")),
+        enforce_structural_depth=bool(
+            args.enforce_structural_depth or stdin_payload.get("enforce_structural_depth")
+        ),
+        doc_white_profile=doc_white_profile if isinstance(doc_white_profile, dict) else None,
         contracts_dir=args.contracts_dir,
     )
 

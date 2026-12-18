@@ -1,8 +1,9 @@
-# Academic Prose Humanizer v3.0 — Zero-Corruption Invariants Contract
+# Academic Prose Humanizer v3.1 — Zero-Corruption Invariants Contract
 # Machine-readable D1-D10 defect gates, SHA-256 LOCKED_WHITE rules, cross-domain shield,
-# FLU-1..FLU-5 fluency guards, and BB-1..BB-4 boundary-bridge rules.
+# FLU-1..FLU-6 fluency guards, and BB-1..BB-5 boundary-bridge rules.
 
 schema_version = "prose_humanizer_invariants_contract_v3"
+engine_version = "3.1.0"
 
 [gate_policy]
 fail_closed = true
@@ -122,6 +123,7 @@ blocking = true
 advisory_rules = ["LONG_SENTENCE_WARNING"]
 rules = [
   "GRAMMAR_STUTTER_OR_TAUTOLOGY",
+  "FLU6_DOUBLE_DETERMINER_ARTIFACT",
   "ORTHOGRAPHY_OR_TYPO_REGRESSION",
   "PROSE_DASH_VIOLATION",
   "GRAMMAR_AGREEMENT_REGRESSION",
@@ -186,7 +188,7 @@ statistical_fabrication_shield = true
 custom_user_freeze_terms = true
 
 # ---------------------------------------------------------------------------
-# Fluency Hardening Guards (FLU-1 through FLU-5)
+# Fluency Hardening Guards (FLU-1 through FLU-6)
 # ---------------------------------------------------------------------------
 
 [fluency_guards.FLU-1]
@@ -219,8 +221,14 @@ severity = "high"
 name = "Idiomatic -driven Order, Bound Compounds & Anti-Preposition-Echo"
 rule = "Keep multi-word -driven head nouns intact, never split bound compounds (classical surrogate), prevent duplicate preposition echo across consecutive clauses, and support compact span decompression."
 
+[fluency_guards.FLU-6]
+id = "FLU-6"
+severity = "high"
+name = "Zero Article-Starvation & Preposition-Stuffing Anti-Goodhart Guard"
+rule = "Maintain natural definite and indefinite articles (the/a/an >= preset articles_per_1k_min), prevent preposition-stuffing distortion (prep_to_article_ratio <= preset prep_art_ratio_max), unwind non-protected hyphen stacks without double-determiner artifacts ('the the', 'a the'), and never crush generic openers to 0% by spamming bare acronym openers."
+
 # ---------------------------------------------------------------------------
-# Boundary-Bridge Continuity Rules (BB-1 through BB-4)
+# Boundary-Bridge Continuity Rules (BB-1 through BB-5)
 # ---------------------------------------------------------------------------
 
 [boundary_bridges.BB-1]
@@ -241,4 +249,9 @@ rule = "Extract canonical domain nouns from read-only locked neighbors and reuse
 [boundary_bridges.BB-4]
 id = "BB-4"
 name = "Seam-Window Mode B Risk Evaluation"
-rule = "Evaluate candidate Mode B risk and spin checks across the assembled (context_before + candidate + context_after) seam window."
+rule = "Evaluate candidate Mode B risk and spin checks across the assembled (context_before + candidate + context_after) seam window and enforce hard seam_p <= 0.42 gating."
+
+[boundary_bridges.BB-5]
+id = "BB-5"
+name = "250-Word Full-Manuscript Sliding-Window & Locked-Neighbor Bleed Audit"
+rule = "Before certification, audit all overlapping 250-word sliding windows (stride 50w) across the assembled manuscript to flag residual hot windows (>= 42.0 risk or prep_to_article_ratio > 3.2) and LOCKED_WHITE neighbor bleed risk."

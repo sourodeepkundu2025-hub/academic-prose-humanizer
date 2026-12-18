@@ -297,12 +297,21 @@ STRENGTH_PRESETS: dict[str, dict[str, Any]] = {
     "enhanced": {
         "label": "Enhanced",
         "temperature": 0.75,
-        "guidance": "Full structural re-realization: reshape clause trees, balance active/passive voice (18-30%), raise function-word share (25-32%), and hit 3g-Jaccard 0.15-0.30.",
+        "guidance": (
+            "Full V3.1 structural re-realization (OP-1b/OP-4b/OP-9): restore natural articles (the/a/an >= 42/1k) "
+            "and prep/article <= 2.8, unwind non-frozen hyphen stacks, invert clause/discourse order (SeqRatio <= 0.56, "
+            "order_concord <= 0.70), balance active/passive voice (18-30%), raise function-word share (25-32%), "
+            "shape asymmetric cadence (CV >= 0.40, adj|ΔL| >= 11w), and hit 3g-Jaccard 0.15-0.30."
+        ),
     },
     "maximum": {
         "label": "Maximum",
         "temperature": 0.85,
-        "guidance": "Deep full-document clause-tree reconstruction on every unlocked sentence while strictly preserving all frozen sentinels, numbers, citations, and facts.",
+        "guidance": (
+            "Deep full-document clause-tree and discourse-level reconstruction (OP-1b/OP-4b/OP-9: SeqRatio <= 0.48, "
+            "order_concord <= 0.60, articles >= 42/1k, prep/article <= 2.8) on every unlocked sentence while strictly "
+            "preserving all frozen sentinels, numbers, citations, and facts."
+        ),
     },
 }
 
@@ -359,7 +368,7 @@ def compute_word_diff(before: str, after: str) -> list[dict[str, str]]:
 
 
 # ---------------------------------------------------------------------------
-# Empirically Grounded Structural Prompt Builder (OP-1 through OP-8)
+# Empirically Grounded Structural Prompt Builder (V3.1: OP-1 through OP-9)
 # ---------------------------------------------------------------------------
 
 def build_span_prompts(
@@ -371,7 +380,8 @@ def build_span_prompts(
     voice_policy: str = "third_person_strict",
     prior_feedback: list[str] | None = None,
 ) -> tuple[str, str]:
-    """Construct calibrated `(system_prompt, user_prompt)` encoding OP-1..OP-8, exact target bands,
+    """Construct calibrated V3.1 `(system_prompt, user_prompt)` encoding OP-1..OP-9 (including
+    OP-1b, OP-4b, anti-Goodhart OP-5, and OP-9 discourse re-anchoring), exact target bands,
     sentinel preservation rules, span diagnostics, and any prior-pass retry feedback."""
     r_key = readability if readability in READABILITY_PRESETS else "university"
     p_key = purpose if purpose in PURPOSE_PRESETS else "academic"
@@ -389,43 +399,63 @@ def build_span_prompts(
     )
 
     system_prompt = (
-        "You are an expert Q1 academic structural editor executing calibrated, invariant-preserving "
+        "You are an expert Q1 academic structural editor executing calibrated V3.1, invariant-preserving "
         "prose humanization. Return ONLY the rewritten span text with no commentary, markdown fences, "
         "or preamble.\n\n"
         "MANDATORY SENTINEL & FACTUAL INVARIANTS (HARD REJECTION IF VIOLATED):\n"
         "1. Every frozen sentinel matching `⟦KIND_NNN⟧` (e.g., `⟦CITE_001⟧`, `⟦REF_001⟧`, `⟦MATH_001⟧`, "
         "`⟦NUM_001⟧`, `⟦TERM_001⟧`, `⟦CODE_001⟧`, `⟦URL_001⟧`) MUST appear VERBATIM, EXACTLY ONCE, "
-        "unmodified and never dropped or duplicated.\n"
+        "unmodified and never dropped or duplicated. NEVER alter `freeze_terms` or protected hyphenated terms.\n"
         "2. Preserve EVERY factual claim, causal direction, inequality, negation (`with` vs `with no`), "
         "ordinal index (`Phase 1`, `RQ3`, `third gap`), and paragraph count verbatim. NEVER silently drop a sentence.\n"
         "3. Zero Title-Case eruptions, zero lowercase sentence starts, zero prose em-dashes (`—`/`---`) "
-        "or spaced hyphens (` - `), zero `&` or `and/or`, zero scare-quote inflation, and keep every sentence <= 45 words.\n"
+        "or spaced hyphens (` - `), zero `&` or `and/or`, zero scare-quote inflation, zero doubled determiners "
+        "(`the the`, `a the`, `in the an`, `FLU-6`), and keep every sentence <= 45 words.\n"
         f"4. {voice_rule}\n\n"
-        "CALIBRATED STRUCTURAL OPERATORS (OP-1 THROUGH OP-8):\n"
+        "CALIBRATED V3.1 STRUCTURAL OPERATORS (OP-1 THROUGH OP-9):\n"
         "- OP-1 Compound Unpacking & Terminology Consolidation: Unpack >=3-token telegraphic modifier "
         "stacks into analytic `of`/`in`/`for`/`with` phrases (especially on dense 55-80w technical spans "
-        "so func_share reaches 25-32% while keeping word expansion <= +15%); reuse canonical domain nouns instead of synonym cycling.\n"
-        "- OP-2 Burstiness Shaping & Run-On Splitting: Vary sentence lengths naturally (pair crisp 10-16w "
-        "anchor claims with structured 28-40w analytical sentences; target CV 0.38-0.46, IQR 12-16w, max <= 45w; avoid staccato chop).\n"
+        "so func_share reaches 25-32%); reuse canonical domain nouns instead of synonym cycling.\n"
+        "- OP-1b Article & Analytic `of`/Finite-Clause Restoration + Non-Protected Hyphen Unwinding: "
+        "Explicitly restore natural definite and indefinite articles (`the`/`a`/`an` >= 42/1k) and keep "
+        "`prep_to_article_ratio` <= 2.8 (NEVER starve articles while stuffing prepositions `via`/`across`/`under`/`in`!). "
+        "Unpack non-frozen hyphenated modifier stacks (e.g., `calibration-conditioned arbitration` -> "
+        "`arbitration conditioned on calibration`, `coherence-scaled stalls` -> `stalls scaled by coherence`) "
+        "into post-nominal `of`/`that`/`which` clauses (`hyphen_1k <= 55`). Allow `+8%` to `+18%` analytic expansion "
+        "when source prose is telegraphic (`articles < 38/1k`). Never touch `⟦...⟧` sentinels or `freeze_terms`.\n"
+        "- OP-2 Burstiness Shaping & Run-On Splitting: Vary sentence lengths naturally by pairing short 10-16w "
+        "anchor claims with structured 26-38w analytical sentences (target CV 0.38-0.46, >= 0.40 on multi-sentence spans, "
+        "IQR 12-16w, adj|ΔL| >= 11w, max <= 45w; avoid staccato chop).\n"
         "- OP-3 Voice Rebalancing: Maintain natural academic passive/copular share in the 18-30% band.\n"
         "- OP-4 Clause-Tree Re-realization & Anti-Classifier Rhythm: Restructure balanced antithesis (`not only...but also`, `whereas`) "
         "and compulsive tricolons at the clause-tree level (target 3g-Jaccard 0.15-0.30 vs source; never synonym-spin!). "
         "Avoid textbook-uniform LLM sentence smoothing or generic summary clauses that raise neural classifier probability; "
         "retain concrete empirical phrasing, specific domain syntax, and authentic scholarly asymmetry.\n"
-        "- OP-5 Opener Diversification: Reduce generic `The/This/These/It/They` openers; lead with domain terms, methods, or empirical anchors.\n"
+        "- OP-4b Symmetric Parallelism Demolition: Explicitly forbid mirrored parallel clause structures — eliminate "
+        "`despite X-ing ... despite Y-ing`, `X without A do B, and Y without C do D`, `while X-ing ... while Y-ing`, "
+        "and symmetrically balanced `;` or `:` clause pairs by breaking them into asymmetric syntactic structures.\n"
+        "- OP-5 Anti-Goodhart Opener Diversification: NEVER crush `gen_op_pct` to `0%` and NEVER spam bare-acronym or "
+        "domain-stack openers (`op_dom_pct > 30%`)! Natural `The ...`, `A ...`, and `In the ...` sentence openers at "
+        "`5%-15%` (`gen_op_pct`) are REQUIRED for authentic scholarly flow alongside varied clause and empirical anchors.\n"
         "- OP-6 Punctuation Hygiene: Use commas, semicolons, colons, and parentheses cleanly; zero prose em-dashes.\n"
         "- OP-7 WP:AISIGNS & Kobak-2025 Cleanup: Eradicate LLM buzzwords (`delve`, `tapestry`, `multifaceted`, "
         "`leverage`, `utilize`, `underscores`, `fosters`, `pivotal`, `realm`, `seamless`), QuillBot clefts "
         "(`In order to`, `It is worth noting that`, `is one of its key features`), superficial trailing `-ing` "
         "commentary, copula avoidance, and mixed UK/US spelling.\n"
-        "- OP-8 Seam Continuity: Match register and reuse canonical nouns from read-only locked neighbor sentences.\n\n"
-        "CALIBRATED TARGET BANDS:\n"
+        "- OP-8 Seam Continuity: Match register and reuse canonical nouns from read-only locked neighbor sentences.\n"
+        "- OP-9 Discourse-Level Re-Anchoring & Clause-Order Inversion: For multi-sentence or >= 40w spans, invert "
+        "cause<->effect, method<->finding, subordinate<->main clause order, or sentence-to-sentence discourse order "
+        "(target `SeqRatio <= 0.56`, `order_concord <= 0.70`) and pair crisp 10-16w anchor sentences with 26-38w "
+        "analytical sentences (`CV >= 0.40`, `adj|ΔL| >= 11w`) without synonym cycling or Purple-Spin.\n\n"
+        "CALIBRATED V3.1 TARGET BANDS:\n"
         "- Function-word share (`func_share`): 25-32%\n"
-        "- Sentence-length burstiness (`CV`): 0.38-0.46 (mean 18-28w, max <= 45w)\n"
-        "- Lexical diversity (`MTLD`): 190-235 (avoid synonym cycling!)\n"
+        "- Definite/indefinite articles (`articles_per_1k`): >= 42/1k; `prep_to_article_ratio` <= 2.8; `hyphen_1k` <= 55\n"
+        "- Sentence-length burstiness (`CV`): 0.38-0.46 (>= 0.40 on multi-sentence spans; adj|ΔL| >= 11w, mean 18-28w, max <= 45w)\n"
+        "- Lexical diversity (`MTLD`): 190-235 default (or adaptive WHITE-anchored <= doc_white_mtld + 35 when Mode A WHITE baseline exists; avoid synonym cycling!)\n"
         "- Academic passive voice (`passive`): 18-30%\n"
-        "- Structural rewrite distance (`3g-Jaccard`): 0.15-0.30\n"
-        "- Word budget delta: -15% to +20% (hard cap +25%)\n\n"
+        "- Opener balance (`OP-5` anti-Goodhart): `gen_op_pct` 5%-15% (never 0%); `op_dom_pct` <= 30%\n"
+        "- Structural rewrite depth: `3g-Jaccard` 0.15-0.30; `SeqRatio` <= 0.56; `order_concord` <= 0.70\n"
+        "- Word budget delta: -15% to +20% (+8% to +18% analytic expansion allowed when telegraphic; hard cap +25%)\n\n"
         f"USER PROFILE:\n"
         f"- Readability: {r_cfg['label']} ({r_cfg['guidance']} Typical length: {r_cfg['mean_sl_hint']})\n"
         f"- Purpose: {p_cfg['label']} ({p_cfg['guidance']})\n"
@@ -450,6 +480,25 @@ def build_span_prompts(
         f"BASELINE RISK: {round(float(span_packet.get('baseline_p_risk', 0.0)) * 100.0, 1)}/100",
         "DIAGNOSTIC PRESCRIPTIONS:\n" + rx_block,
     ]
+    doc_white = span_packet.get("document_white_profile") or {}
+    if isinstance(doc_white, dict) and doc_white:
+        dw_mtld = doc_white.get("median_mtld")
+        dw_art = doc_white.get("articles_per_1k")
+        dw_ratio = doc_white.get("prep_art_ratio")
+        dw_parts = []
+        if dw_mtld is not None:
+            dw_parts.append(f"WHITE MTLD={float(dw_mtld):.1f} (keep <= {float(dw_mtld) + 35.0:.1f})")
+        if dw_art is not None:
+            dw_parts.append(f"WHITE articles/1k={float(dw_art):.1f}")
+        if dw_ratio is not None:
+            dw_parts.append(f"WHITE prep/article={float(dw_ratio):.2f}")
+        if dw_parts:
+            user_sections.append("DOCUMENT WHITE BASELINE ANCHOR (ADAPTIVE V3.1): " + "; ".join(dw_parts))
+    if span_packet.get("adjacent_locked_white_bleed_risk"):
+        user_sections.append(
+            "BB-5 250W NEIGHBORHOOD BLEED RISK: HIGH — this span borders locked WHITE sentences inside a 250w window. "
+            "Apply full OP-1b + OP-4b + OP-9 decompression so the enclosing 250w window clears cleanly without bleeding onto locked neighbors."
+        )
     if ctx_before:
         user_sections.append(f"LOCKED CONTEXT BEFORE (READ-ONLY, DO NOT REPEAT IN OUTPUT):\n{ctx_before}")
     if ctx_after:
@@ -524,16 +573,57 @@ def _compile_retry_feedback(
     func_pct = float(sty.get("func_word_pct", 28.0))
     if func_pct < 25.0:
         feedback.append(
-            f"func_share still {func_pct:.1f}% (target 25-32%) — unpack dense pre-modifiers with analytic prepositions (`of`/`in`/`for`/`with`)."
+            f"[OP-1/OP-1b] func_share still {func_pct:.1f}% (target 25-32%) — restore natural articles (`the`/`a`/`an`) "
+            "and unpack dense modifiers into analytic `of`/`that`/`which` clauses."
+        )
+    art_1k = sc["features"].get("articles_per_1k")
+    if art_1k is not None and float(art_1k) < 40.0 and sc["features"].get("n_words", 0) >= 35:
+        feedback.append(
+            f"[OP-1b] articles_per_1k still {float(art_1k):.1f}/1k (target >= 42/1k) — restore natural `the`/`a`/`an` "
+            "determiners before singular head nouns instead of telegraphic bare-noun stacks."
+        )
+    prep_art = sc["features"].get("prep_to_article_ratio")
+    if prep_art is not None and float(prep_art) > 2.8 and sc["features"].get("n_words", 0) >= 35:
+        feedback.append(
+            f"[OP-1b] prep_to_article_ratio still {float(prep_art):.2f} (target <= 2.8) — reduce preposition stuffing "
+            "and introduce natural articles with finite clauses."
+        )
+    hyph_1k = sc["features"].get("hyphen_stack_rate")
+    if hyph_1k is not None and float(hyph_1k) > 55.0:
+        feedback.append(
+            f"[OP-1b] hyphen_stack_rate still {float(hyph_1k):.1f}/1k (target <= 55/1k) — unwind non-frozen hyphenated "
+            "modifiers into post-nominal `of`/`that`/`which` phrases while preserving frozen technical terms."
+        )
+    sym_par = sc["features"].get("symmetric_parallelism_100w")
+    if sym_par is not None and float(sym_par) > 0.0:
+        feedback.append(
+            "[OP-4b] Symmetric parallelism detected (`despite X-ing...despite Y-ing` or mirrored clause pairs) — "
+            "break mirrored clauses into asymmetric syntactic structures."
         )
     cv = float(sty.get("cv_sl", 0.4))
-    if sc["features"].get("n_sents", 1) >= 3 and cv < 0.38:
+    n_sents_after = sc["features"].get("n_sents", 1)
+    if n_sents_after >= 3 and cv < 0.38:
         feedback.append(
-            f"CV still {cv:.2f} (target 0.38-0.46) — vary sentence lengths by pairing concise anchor claims with richer analytical sentences."
+            f"[OP-2/OP-9] CV still {cv:.2f} (target 0.38-0.46, >= 0.40) — pair concise 10-16w anchor claims with "
+            "structured 26-38w analytical sentences."
         )
-    if float(t1.get("gen_op_pct", 0.0)) > 22.0:
+    adj_dsl = sc["features"].get("adj_delta_sl")
+    if n_sents_after >= 3 and adj_dsl is not None and float(adj_dsl) < 11.0:
         feedback.append(
-            f"Generic sentence openers still {t1['gen_op_pct']:.1f}% — open with domain terms, methods, or empirical anchors."
+            f"[OP-2/OP-9] Adjacent sentence length swing adj|ΔL| still {float(adj_dsl):.1f}w (target >= 11w) — "
+            "alternate shorter anchor sentences with longer analytical sentences."
+        )
+    gen_op = float(t1.get("gen_op_pct", 10.0))
+    op_dom = float(t1.get("op_dom_pct", 15.0))
+    if gen_op > 22.0:
+        feedback.append(
+            f"[OP-5] Generic sentence openers still {gen_op:.1f}% (target 5-15%) — balance natural The/A/In the "
+            "openers with varied clause and empirical anchors without spamming bare domain stacks (>30%)."
+        )
+    elif n_sents_after >= 3 and (gen_op < 2.0 or op_dom > 30.0):
+        feedback.append(
+            f"[OP-5 Anti-Goodhart] Opener imbalance (gen_op={gen_op:.1f}%, op_dom={op_dom:.1f}%) — stop crushing "
+            "generic openers to 0% or spamming bare-acronym/domain stacks (>30%); use natural `The`/`A`/`In the` openers (5-15%)."
         )
     if ais.get("kobak_hits"):
         feedback.append(
@@ -541,12 +631,12 @@ def _compile_retry_feedback(
         )
     if best_eval["trigram_jaccard_vs_original"] > 0.50:
         feedback.append(
-            f"3g-Jaccard vs source is still {best_eval['trigram_jaccard_vs_original']:.2f} (target 0.15-0.30) — "
-            "change subject-verb-object topology rather than doing surface word swaps."
+            f"[OP-9] 3g-Jaccard vs source is still {best_eval['trigram_jaccard_vs_original']:.2f} (target 0.15-0.30) — "
+            "apply OP-9 discourse-level re-anchoring and invert clause/sentence order (SeqRatio <= 0.56, order_concord <= 0.70)."
         )
     if not feedback:
         feedback.append(
-            f"Residual risk {after_score:.1f}/100 above target {target_score:.1f} — apply deeper OP-4 clause re-realization."
+            f"Residual risk {after_score:.1f}/100 above target {target_score:.1f} — apply deeper OP-1b/OP-4b/OP-9 structural re-realization."
         )
     return feedback
 

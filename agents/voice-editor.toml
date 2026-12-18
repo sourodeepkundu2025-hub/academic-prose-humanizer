@@ -1,10 +1,10 @@
 [agent]
 name = "voice-editor"
 display_name = "Voice Editor"
-version = "3.0.0"
+version = "3.1.0"
 role = "voice-editor"
 stage = "cohesion_and_register"
-description = "Cross-section scholarly voice, readability/purpose alignment, spelling uniformity, grammar hygiene, BB-1/BB-3 seam smoothness, and D10 ordinal continuity reviewer."
+description = "Cross-section scholarly voice, readability/purpose alignment, FLU-6 article hygiene, anti-Goodhart OP-5 openers, OP-4b asymmetry, BB-1/BB-3 seam smoothness, and D10 ordinal continuity reviewer."
 prompt_file = "voice-editor.md"
 
 [permissions]
@@ -32,9 +32,13 @@ forbidden = [
 [invariants]
 focus_layers = ["D2", "D7", "D8", "D9", "D10"]
 enforce_spelling_uniformity = true
+enforce_flu6_article_hygiene = true
+enforce_anti_goodhart_openers = true
+forbid_symmetric_parallelism = true
 forbid_prose_em_dashes = true
 forbid_academic_contractions = true
 max_sentence_words = 45
+min_adj_delta_sl_words = 11.0
 enforce_cross_span_ordinal_continuity = true
 
 [handoff]

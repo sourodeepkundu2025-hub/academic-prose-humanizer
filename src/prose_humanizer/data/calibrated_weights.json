@@ -211,6 +211,55 @@
         "blind_eval_split_1_auroc": 0.8949,
         "blind_eval_split_2_auroc": 0.755
       }
+    },
+    "anti_compression_guard_v31": {
+      "model_name": "AntiCompression_Guard_v31",
+      "prose_gate_min_words": 40,
+      "prose_gate_max_math_100w": 4.5,
+      "math_taper_start_100w": 2.5,
+      "blend_tier1_weight": 0.35,
+      "blend_comp_weight": 0.65,
+      "tier1_trigger_min_comp_p": 0.35,
+      "tier1_saturated_logit_floor": -1.2,
+      "tanh_saturation_scale": 1.5,
+      "boilerplate_cap_p": 0.22,
+      "intercept": -2.15,
+      "thresholds": {
+        "articles_per_1k_target": 42.0,
+        "articles_per_1k_flag": 38.0,
+        "articles_per_1k_credit_min": 46.0,
+        "prep_to_article_ratio_target": 2.8,
+        "prep_to_article_ratio_flag": 3.0,
+        "prep_to_article_ratio_credit_max": 2.4,
+        "hyphen_stack_target": 55.0,
+        "hyphen_stack_flag": 60.0,
+        "mattr40_target": 0.925,
+        "mtld_default_anchor": 200.0,
+        "mtld_white_margin": 35.0,
+        "mtld_white_floor": 155.0,
+        "mean_word_len_target": 5.65,
+        "gen_op_low_min": 2.0,
+        "gen_op_high_max": 22.0,
+        "op_dom_high_max": 32.0,
+        "adj_delta_sl_min": 11.0,
+        "cv_sl_min": 0.36
+      },
+      "weights": {
+        "article_starvation": 0.95,
+        "article_credit": -0.40,
+        "prep_art_ratio": 1.25,
+        "prep_art_credit": -0.35,
+        "hyphen_stack": 0.50,
+        "mattr40": 0.35,
+        "mtld": 0.40,
+        "mean_word_len": 0.35,
+        "gen_op_zero_goodhart": 0.35,
+        "gen_op_high": 0.40,
+        "op_dom_high": 0.55,
+        "adj_delta_sl": 0.35,
+        "cv_sl": 0.45,
+        "symmetric_parallelism": 0.55
+      }
     }
   },
   "thresholds": {
@@ -236,9 +285,14 @@
     "word_delta_pct_hard_cap": 25.0,
     "uniq_cont_250w_max": 148.0,
     "opener_entropy_min_bits": 2.35,
-    "gen_op_pct_band": [6.0, 18.0],
+    "gen_op_pct_band": [5.0, 15.0],
     "op_dom_pct_min": 12.0,
-    "parens_100w_min": 2.5
+    "op_dom_pct_max": 30.0,
+    "parens_100w_min": 2.5,
+    "articles_per_1k_min": 42.0,
+    "of_per_1k_min": 12.0,
+    "prep_to_article_ratio_max": 2.8,
+    "hyphen_stack_max_per_1k": 55.0
   },
   "kobak_2025_excess_vocab": [
     "delve", "delves", "delving", "delved",

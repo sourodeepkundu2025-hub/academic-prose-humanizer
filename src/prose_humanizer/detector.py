@@ -32,6 +32,40 @@ _EMPIRICAL_ANCHOR_RE = re.compile(
     re.IGNORECASE,
 )
 
+_BOILERPLATE_SECTION_RE = re.compile(
+    r"\b(?:acknowledg(?:e)?ments?|author\s+contributions?|funding|competing\s+interests?|"
+    r"conflicts?\s+of\s+interest|ethics(?:\s+(?:approval|statement|declarations?))?|"
+    r"correspondence|additional\s+information|declarations?)\b",
+    re.IGNORECASE,
+)
+
+_BOILERPLATE_TEXT_RE = re.compile(
+    r"(?:\bthe\s+authors?\s+(?:acknowledge|thank|declare\s+no\s+(?:competing|conflict))|"
+    r"\bno\s+competing\s+(?:financial\s+or\s+non-financial\s+)?interests\b|"
+    r"\bno\s+conflicts?\s+of\s+interest\b|"
+    r"\bthis\s+(?:research|study|work)\s+(?:received\s+no\s+(?:external|specific)\s+funding|was\s+(?:funded|supported)\s+by)\b|"
+    r"\bcorrespondence\s+and\s+requests\s+for\s+materials\s+should\s+be\s+addressed\b|"
+    r"\bsupplementary\s+information\s+accompanies\s+this\s+(?:paper|manuscript|article)\b|"
+    r"\bboth\s+authors\s+(?:reviewed|read)\s+and\s+approved\s+the\s+final\s+manuscript\b|"
+    r"\ball\s+authors\s+(?:reviewed|read)\s+and\s+approved\s+the\s+final\s+manuscript\b|"
+    r"^[A-Z]\.(?:\s*[A-Z]\.)+\s+(?:conceived|designed|supervised|performed|drafted|wrote)\b|"
+    r"\b(?:institutional\s+review\s+board|ethics\s+(?:committee|approval)|informed\s+consent\s+was\s+obtained)\b)",
+    re.IGNORECASE,
+)
+
+_SATURATED_DOMAIN_CREDIT_FEATURES = frozenset({"math_100w", "nums_100w", "op_dom_pct"})
+
+
+def _is_boilerplate_declaration(plain_text: str, section: str | None = None, n_words: int | None = None) -> bool:
+    """Return True for standard back-matter scholarly declarations (Acknowledgements, Funding,
+    Competing interests, Author contributions, Ethics, Correspondence, Additional information)."""
+    if section and _BOILERPLATE_SECTION_RE.search(section):
+        return True
+    wc = n_words if n_words is not None else len(plain_text.split())
+    if wc <= 140 and _BOILERPLATE_TEXT_RE.search(plain_text.strip()):
+        return True
+    return False
+
 
 def _sigmoid(x: float) -> float:
     if x >= 0.0:
@@ -65,6 +99,180 @@ def _linear_logistic_score(
     return _sigmoid(logit), contribs
 
 
+def _linear_logistic_score_saturated(
+    feature_values: dict[str, float],
+    model_cfg: dict[str, Any],
+    sat_scale: float = 1.5,
+    logit_floor: float = -1.2,
+) -> float:
+    """Domain-shift-stabilized Tier-1 probability with soft `tanh(z/1.5)` saturation on
+    negative credit from `math_100w`, `nums_100w`, and `op_dom_pct` and logit floor `-1.2`."""
+    feats = model_cfg["features"]
+    weights = model_cfg["weights"]
+    means = model_cfg["scaler_mean"]
+    scales = model_cfg["scaler_scale"]
+    logit = float(model_cfg["intercept"])
+
+    for idx, fname in enumerate(feats):
+        val = float(feature_values.get(fname, 0.0))
+        mu = float(means[idx])
+        sc = float(scales[idx]) if float(scales[idx]) != 0.0 else 1.0
+        z = (val - mu) / sc
+        w = float(weights[fname])
+        c = w * z
+        if fname in _SATURATED_DOMAIN_CREDIT_FEATURES and c < 0.0:
+            c = w * (sat_scale * math.tanh(z / sat_scale))
+        logit += c
+
+    return _sigmoid(max(logit_floor, logit))
+
+
+def _resolve_mtld_anchor(
+    doc_white_profile: dict[str, Any] | None,
+    guard_cfg: dict[str, Any],
+) -> float:
+    th = guard_cfg.get("thresholds", {})
+    default_anchor = float(th.get("mtld_default_anchor", 200.0))
+    if isinstance(doc_white_profile, dict):
+        w_mtld = doc_white_profile.get("median_mtld")
+        if w_mtld is None:
+            w_mtld = doc_white_profile.get("mtld")
+        if w_mtld is not None:
+            margin = float(th.get("mtld_white_margin", 35.0))
+            floor_val = float(th.get("mtld_white_floor", 155.0))
+            return max(floor_val, float(w_mtld) + margin)
+    return default_anchor
+
+
+def _compute_anti_compression_channel(
+    feat_bundle: dict[str, Any],
+    guard_cfg: dict[str, Any],
+    doc_white_profile: dict[str, Any] | None = None,
+) -> tuple[float, list[str], bool]:
+    """Compute Channel 1B (`AntiCompression_Guard_v31`) probability and triggered compression flags.
+
+    Returns `(p_comp, compression_flags, prose_eligible)`.
+    """
+    n_words = int(feat_bundle.get("n_words", 0))
+    n_sents = int(feat_bundle.get("n_sents", 0))
+    t1 = feat_bundle.get("tier1_13f", {})
+    sty = feat_bundle.get("stylometry", {})
+    math_100w = float(t1.get("math_100w", 0.0))
+
+    min_words = int(guard_cfg.get("prose_gate_min_words", 40))
+    max_math = float(guard_cfg.get("prose_gate_max_math_100w", 4.5))
+    taper_start = float(guard_cfg.get("math_taper_start_100w", 2.5))
+
+    if n_words < min_words or math_100w > max_math:
+        return 0.0, [], False
+
+    th = guard_cfg.get("thresholds", {})
+    wt = guard_cfg.get("weights", {})
+
+    art = float(feat_bundle.get("articles_per_1k", sty.get("articles_per_1k", 45.0)))
+    par = float(feat_bundle.get("prep_to_article_ratio", sty.get("prep_to_article_ratio", 2.4)))
+    hyph = float(feat_bundle.get("hyphen_stack_rate", sty.get("hyphen_stack_rate", 40.0)))
+    mwlen = float(feat_bundle.get("mean_word_len", sty.get("mean_word_len", 5.3)))
+    adj = float(feat_bundle.get("adj_delta_sl", sty.get("adj_delta_sl", 12.0)))
+    symm = float(feat_bundle.get("symmetric_parallelism_100w", sty.get("symmetric_parallelism_100w", 0.0)))
+    mtld = float(sty.get("mtld", 150.0))
+    mattr40 = float(sty.get("mattr40", 0.90))
+    cv_sl = float(sty.get("cv_sl", 0.42))
+    gen_op = float(t1.get("gen_op_pct", 10.0))
+    op_dom = float(t1.get("op_dom_pct", 15.0))
+
+    mtld_anchor = _resolve_mtld_anchor(doc_white_profile, guard_cfg)
+    z = float(guard_cfg.get("intercept", -2.15))
+    flags: list[str] = []
+
+    # 1. Article starvation vs natural article density credit
+    art_target = float(th.get("articles_per_1k_target", 42.0))
+    art_flag = float(th.get("articles_per_1k_flag", 38.0))
+    art_credit_min = float(th.get("articles_per_1k_credit_min", 46.0))
+    if art < art_target:
+        z += float(wt.get("article_starvation", 0.95)) * min(2.5, (art_target - art) / 14.0)
+        if art < art_flag:
+            flags.append(f"ARTICLE_STARVATION({art:.1f}/1k)")
+    elif art >= art_credit_min and par <= 2.6:
+        z += float(wt.get("article_credit", -0.40)) * min(1.5, (art - art_credit_min) / 14.0)
+
+    # 2. Preposition-to-article ratio (single-feature AUROC > 0.91 on post-rewrite Turnitin corpora)
+    par_target = float(th.get("prep_to_article_ratio_target", 2.8))
+    par_flag = float(th.get("prep_to_article_ratio_flag", 3.0))
+    par_credit_max = float(th.get("prep_to_article_ratio_credit_max", 2.4))
+    if par > par_target:
+        z += float(wt.get("prep_art_ratio", 1.25)) * min(3.0, (par - par_target) / 1.35)
+        if par > par_flag:
+            flags.append(f"PREP_ARTICLE_IMBALANCE({par:.2f})")
+    elif par < par_credit_max and art >= 40.0:
+        z += float(wt.get("prep_art_credit", -0.35)) * min(1.5, (par_credit_max - par) / 0.8)
+
+    # 3. Hyphenated modifier stacking
+    hyph_target = float(th.get("hyphen_stack_target", 55.0))
+    hyph_flag = float(th.get("hyphen_stack_flag", 60.0))
+    if hyph > hyph_target:
+        z += float(wt.get("hyphen_stack", 0.50)) * min(2.0, (hyph - hyph_target) / 22.0)
+        if hyph > hyph_flag:
+            flags.append(f"HYPHEN_MODIFIER_STACK({hyph:.1f}/1k)")
+
+    # 4. Lexical density (MATTR-40 & adaptive WHITE-anchored MTLD)
+    mattr_target = float(th.get("mattr40_target", 0.925))
+    if mattr40 > mattr_target:
+        z += float(wt.get("mattr40", 0.35)) * min(1.8, (mattr40 - mattr_target) / 0.025)
+    if mtld > mtld_anchor:
+        z += float(wt.get("mtld", 0.40)) * min(1.8, (mtld - mtld_anchor) / 45.0)
+        if mtld > mtld_anchor + 10.0:
+            flags.append(f"HIGH_LEXICAL_DENSITY(MTLD={mtld:.1f}>{mtld_anchor:.0f})")
+
+    # 5. Mean word length compression
+    mwlen_target = float(th.get("mean_word_len_target", 5.65))
+    if mwlen > mwlen_target:
+        z += float(wt.get("mean_word_len", 0.35)) * min(1.8, (mwlen - mwlen_target) / 0.40)
+
+    # 6. U-shaped anti-Goodhart opener penalty (catches BOTH gen_op=0% over-hacking AND gen_op>22% spam)
+    gen_lo = float(th.get("gen_op_low_min", 2.0))
+    gen_hi = float(th.get("gen_op_high_max", 22.0))
+    op_dom_hi = float(th.get("op_dom_high_max", 32.0))
+    if n_sents >= 3:
+        if gen_op < gen_lo and (op_dom > 28.0 or art < 40.0):
+            z += float(wt.get("gen_op_zero_goodhart", 0.35))
+            flags.append(f"OPENER_GOODHART_ZERO_GEN(gen={gen_op:.1f}%)")
+        elif gen_op > gen_hi:
+            z += float(wt.get("gen_op_high", 0.40)) * min(2.0, (gen_op - gen_hi) / 18.0)
+            if gen_op > 25.0:
+                flags.append(f"OPENER_GENERIC_OVERUSE({gen_op:.1f}%)")
+        if op_dom > op_dom_hi:
+            z += float(wt.get("op_dom_high", 0.55)) * min(2.0, (op_dom - op_dom_hi) / 15.0)
+            flags.append(f"OPENER_DOMAIN_STACK({op_dom:.1f}%)")
+    elif n_sents == 2 and op_dom >= 50.0 and art < 36.0:
+        z += 0.35
+        flags.append(f"OPENER_DOMAIN_STACK({op_dom:.1f}%)")
+
+    # 7. Flat sentence cadence (`adj_delta_sl` & `cv_sl`)
+    adj_min = float(th.get("adj_delta_sl_min", 11.0))
+    cv_min = float(th.get("cv_sl_min", 0.36))
+    if n_sents >= 3:
+        if adj < adj_min:
+            z += float(wt.get("adj_delta_sl", 0.35)) * min(1.8, (adj_min - adj) / 4.0)
+        if cv_sl < cv_min:
+            z += float(wt.get("cv_sl", 0.45)) * min(1.8, (cv_min - cv_sl) / 0.12)
+        if adj < 10.0 or cv_sl < cv_min:
+            flags.append(f"FLAT_CADENCE(CV={cv_sl:.2f},adj={adj:.1f}w)")
+
+    # 8. Symmetric parallelism (OP-4b target)
+    if symm > 0.0:
+        z += min(0.85, float(wt.get("symmetric_parallelism", 0.55)) * (1.0 + symm))
+        flags.append(f"SYMMETRIC_PARALLELISM({symm:.2f}/100w)")
+
+    p_comp_raw = _sigmoid(z)
+    if math_100w <= taper_start:
+        taper = 1.0
+    else:
+        taper = max(0.0, (max_math - math_100w) / max(max_math - taper_start, 1e-6))
+    p_comp = p_comp_raw * taper
+    return p_comp, flags, True
+
+
 def _verdict_from_risk(
     p_risk: float,
     spin_alert: bool,
@@ -89,15 +297,30 @@ def _risk_tier(p_risk: float, thresholds: dict[str, float]) -> str:
     return "HIGH_RISK"
 
 
-def build_rewrite_prescriptions(feat_bundle: dict[str, Any], p_risk: float) -> list[dict[str, Any]]:
-    """Generate concrete, operator-mapped target prescriptions for a prose span."""
+def build_rewrite_prescriptions(
+    feat_bundle: dict[str, Any],
+    p_risk: float,
+    doc_white_profile: dict[str, Any] | None = None,
+) -> list[dict[str, Any]]:
+    """Generate concrete, operator-mapped V3.1 target prescriptions for a prose span."""
     calib = load_calibrated_data()
     bands = calib["target_bands"]
+    guard_cfg = calib["models"].get("anti_compression_guard_v31", {})
     t1 = feat_bundle.get("tier1_13f", {})
     sty = feat_bundle.get("stylometry", {})
     ais = feat_bundle.get("aisigns_and_kobak", {})
     spin = feat_bundle.get("paraphrase_spin", {})
     voice = feat_bundle.get("voice_checks", {})
+
+    n_words = int(feat_bundle.get("n_words", 0))
+    n_sents = int(feat_bundle.get("n_sents", 1))
+    math_100w = float(t1.get("math_100w", 0.0))
+    mtld_anchor = _resolve_mtld_anchor(doc_white_profile, guard_cfg)
+    mtld_target_str = (
+        f"<= {mtld_anchor:.0f} (WHITE-anchored)"
+        if isinstance(doc_white_profile, dict) and (doc_white_profile.get("median_mtld") or doc_white_profile.get("mtld"))
+        else f"{bands['mtld'][0]:.0f}-{bands['mtld'][1]:.0f}"
+    )
 
     rx: list[dict[str, Any]] = []
 
@@ -114,12 +337,33 @@ def build_rewrite_prescriptions(feat_bundle: dict[str, Any], p_risk: float) -> l
             "evidence": spin.get("signals", []),
         })
 
+    # V3.1 OP-1b: Article + analytic `of` restoration & non-protected hyphen unwinding
+    art_1k = float(feat_bundle.get("articles_per_1k", sty.get("articles_per_1k", 45.0)))
+    of_1k = float(feat_bundle.get("of_per_1k", sty.get("of_per_1k", 12.0)))
+    par_ratio = float(feat_bundle.get("prep_to_article_ratio", sty.get("prep_to_article_ratio", 2.4)))
+    hyph_1k = float(feat_bundle.get("hyphen_stack_rate", sty.get("hyphen_stack_rate", 45.0)))
+    art_min = float(bands.get("articles_per_1k_min", 42.0))
+    par_max = float(bands.get("prep_to_article_ratio_max", 2.8))
+    hyph_max = float(bands.get("hyphen_stack_max_per_1k", 55.0))
+    if n_words >= 20 and math_100w <= 4.5 and (art_1k < art_min or par_ratio > par_max or hyph_1k > hyph_max):
+        rx.append({
+            "operator": "OP-1b",
+            "priority": "high",
+            "current": f"articles_per_1k={art_1k:.1f}, prep/art={par_ratio:.2f}, of_per_1k={of_1k:.1f}, hyphen_1k={hyph_1k:.1f}",
+            "target": f"articles_per_1k >= {art_min:.0f}, prep_to_article_ratio <= {par_max:.1f}, of_per_1k >= 12, hyphen_1k <= {hyph_max:.0f}",
+            "action": (
+                "Restore natural definite/indefinite articles (the/a/an) and analytic 'of'/'that'/'which' clauses; "
+                "unwind non-protected hyphenated modifier stacks while keeping frozen technical compounds verbatim; "
+                "allow +8%..+18% analytic expansion when prose is telegraphic."
+            ),
+        })
+
     if t1.get("uniq_cont", 0.0) > bands["uniq_cont_250w_max"]:
         rx.append({
             "operator": "OP-1_TERMINOLOGY_CONSOLIDATION",
             "priority": "high",
             "current": f"uniq_cont_250w={t1['uniq_cont']:.1f}",
-            "target": f"<= {bands['uniq_cont_250w_max']:.0f} (MTLD {bands['mtld'][0]:.0f}-{bands['mtld'][1]:.0f})",
+            "target": f"<= {bands['uniq_cont_250w_max']:.0f} (MTLD {mtld_target_str})",
             "action": "Eliminate synonym cycling; reuse canonical domain nouns consistently across sentences.",
         })
 
@@ -129,19 +373,19 @@ def build_rewrite_prescriptions(feat_bundle: dict[str, Any], p_risk: float) -> l
             "operator": "OP-1_COMPOUND_UNPACKING",
             "priority": "high",
             "current": f"func_word_pct={func_pct:.1f}%, MTLD={sty.get('mtld', 0.0):.1f}",
-            "target": f"func_word_pct {bands['func_word_pct'][0]:.0f}-{bands['func_word_pct'][1]:.0f}%, MTLD {bands['mtld'][0]:.0f}-{bands['mtld'][1]:.0f}",
-            "action": "Unpack >=3-token telegraphic noun stacks with natural analytic prepositions/articles (of/for/in/with/the) without de-hyphenating registered technical compounds.",
+            "target": f"func_word_pct {bands['func_word_pct'][0]:.0f}-{bands['func_word_pct'][1]:.0f}%, MTLD {mtld_target_str}",
+            "action": "Unpack >=3-token telegraphic noun stacks with natural articles and analytic prepositions (the/a/of/for/in/with) without de-hyphenating registered technical compounds.",
         })
 
     cv = sty.get("cv_sl", 0.4)
-    n_sents = feat_bundle.get("n_sents", 1)
-    if n_sents >= 3 and cv < bands["sentence_length_cv"][0]:
+    adj_d = float(feat_bundle.get("adj_delta_sl", sty.get("adj_delta_sl", 12.0)))
+    if n_sents >= 3 and (cv < bands["sentence_length_cv"][0] or adj_d < float(bands.get("adjacent_delta_min", 10.0))):
         rx.append({
             "operator": "OP-2_BURSTINESS_SHAPING",
             "priority": "high",
-            "current": f"CV={cv:.3f}, IQR={sty.get('iqr_sl', 0.0):.1f}w, mean={sty.get('mean_sl', 0.0):.1f}w",
-            "target": f"CV {bands['sentence_length_cv'][0]}-{bands['sentence_length_cv'][1]}, IQR {bands['sentence_length_iqr'][0]:.0f}-{bands['sentence_length_iqr'][1]:.0f}w, max <= {bands['sentence_length_max']}w",
-            "action": "Vary sentence rhythm by pairing crisp 10-16w anchor claims with structured 28-40w analytical sentences; avoid uniform 20-26w cadence and staccato <15w chopping.",
+            "current": f"CV={cv:.3f}, adj_delta={adj_d:.1f}w, IQR={sty.get('iqr_sl', 0.0):.1f}w, mean={sty.get('mean_sl', 0.0):.1f}w",
+            "target": f"CV {bands['sentence_length_cv'][0]}-{bands['sentence_length_cv'][1]}, adj_delta >= {bands.get('adjacent_delta_min', 10.0):.0f}w, IQR {bands['sentence_length_iqr'][0]:.0f}-{bands['sentence_length_iqr'][1]:.0f}w, max <= {bands['sentence_length_max']}w",
+            "action": "Vary sentence rhythm by pairing crisp 10-16w anchor claims with structured 28-38w analytical sentences; avoid uniform 20-26w cadence and staccato <15w chopping.",
         })
 
     if sty.get("max_sl", 0) > bands["sentence_length_max"]:
@@ -172,15 +416,37 @@ def build_rewrite_prescriptions(feat_bundle: dict[str, Any], p_risk: float) -> l
             "action": "Reintroduce selective natural academic passive and copular predicates to break active-only telegraphic cadence.",
         })
 
-    if t1.get("gen_op_pct", 0.0) > bands["gen_op_pct_band"][1] or (
-        n_sents >= 4 and sty.get("opener_entropy_bits", 2.5) < bands["opener_entropy_min_bits"]
+    # V3.1 Fixed OP-5: anti-Goodhart opener balance (`gen_op 5-15%`, `op_dom <= 30%`, NEVER crush `gen_op` to 0%!)
+    gen_op = float(t1.get("gen_op_pct", 0.0))
+    op_dom = float(t1.get("op_dom_pct", 0.0))
+    op_dom_max = float(bands.get("op_dom_pct_max", 30.0))
+    gen_lo, gen_hi = float(bands["gen_op_pct_band"][0]), float(bands["gen_op_pct_band"][1])
+    if (
+        gen_op > gen_hi
+        or (n_sents >= 3 and op_dom > op_dom_max)
+        or (n_sents >= 3 and gen_op < 2.0 and (op_dom > 25.0 or art_1k < 40.0))
+        or (n_sents >= 4 and sty.get("opener_entropy_bits", 2.5) < bands["opener_entropy_min_bits"])
     ):
         rx.append({
-            "operator": "OP-5_OPENER_DIVERSIFICATION",
+            "operator": "OP-5",
             "priority": "medium",
-            "current": f"gen_op_pct={t1.get('gen_op_pct', 0.0):.1f}%, op_dom_pct={t1.get('op_dom_pct', 0.0):.1f}%, op_ent={sty.get('opener_entropy_bits', 0.0):.2f}b",
-            "target": f"gen_op_pct {bands['gen_op_pct_band'][0]:.0f}-{bands['gen_op_pct_band'][1]:.0f}%, op_dom_pct >= {bands['op_dom_pct_min']:.0f}%, op_ent >= {bands['opener_entropy_min_bits']}b",
-            "action": "Replace repetitive generic openers (The/This/These/It/They) with domain-term, method, or empirical-anchor subjects.",
+            "current": f"gen_op_pct={gen_op:.1f}%, op_dom_pct={op_dom:.1f}%, op_ent={sty.get('opener_entropy_bits', 0.0):.2f}b",
+            "target": f"gen_op_pct {gen_lo:.0f}-{gen_hi:.0f}% (never crush to 0%), op_dom_pct <= {op_dom_max:.0f}%, op_ent >= {bands['opener_entropy_min_bits']}b",
+            "action": (
+                "Maintain natural definite-NP openers ('The ...', 'A ...', 'In the ...') at 5-15% without crushing "
+                "gen_op to 0%, and cap bare-acronym/domain-stack openers at <= 30%."
+            ),
+        })
+
+    # V3.1 OP-4b: Symmetric parallelism demolition
+    symm_100w = float(feat_bundle.get("symmetric_parallelism_100w", sty.get("symmetric_parallelism_100w", 0.0)))
+    if symm_100w > 0.0:
+        rx.append({
+            "operator": "OP-4b",
+            "priority": "high",
+            "current": f"symmetric_parallelism_100w={symm_100w:.2f}",
+            "target": "0 mirrored 'despite ...ing / while ...ing', 'without ... and ... without', or balanced ';' clause pairs",
+            "action": "Demolish symmetric mirrored clauses into asymmetric sentences with distinct grammatical roles.",
         })
 
     if t1.get("anti_100w", 0.0) > 0.45 or t1.get("tri_100w", 0.0) > 1.4:
@@ -190,6 +456,19 @@ def build_rewrite_prescriptions(feat_bundle: dict[str, Any], p_risk: float) -> l
             "current": f"anti_100w={t1.get('anti_100w', 0.0):.2f}, tri_100w={t1.get('tri_100w', 0.0):.2f}",
             "target": "anti_100w <= 0.30, tri_100w <= 1.0, 3g-Jaccard 0.15-0.30",
             "action": "Restructure balanced antithesis ('whereas/rather than/not only...but also') and compulsive three-item lists at the clause-tree level.",
+        })
+
+    # V3.1 OP-9: Discourse re-anchoring & clause-order inversion
+    if p_risk >= 0.35 and (n_words >= 35 or n_sents >= 2):
+        rx.append({
+            "operator": "OP-9",
+            "priority": "high" if p_risk >= 0.42 else "medium",
+            "current": f"p_risk={p_risk:.3f}, n_sents={n_sents}, adj_delta={adj_d:.1f}w",
+            "target": "SeqRatio <= 0.56, content_order_concordance <= 0.70, 3g-Jaccard <= 0.25",
+            "action": (
+                "Perform discourse-level re-anchoring and clause-order inversion: invert cause/effect, "
+                "method/finding, or sentence order across the span instead of in-place left-to-right paraphrasing."
+            ),
         })
 
     if ais.get("kobak_hits") or ais.get("superficial_ing_count", 0) > 0 or ais.get("copula_avoidance_count", 0) > 0 or ais.get("didactic_opener_count", 0) > 0:
@@ -215,11 +494,11 @@ def build_rewrite_prescriptions(feat_bundle: dict[str, Any], p_risk: float) -> l
 
     if not rx and p_risk >= 0.42:
         rx.append({
-            "operator": "OP-4_CLAUSE_REREALIZATION",
+            "operator": "OP-9",
             "priority": "medium",
             "current": f"p_risk={p_risk:.3f}",
-            "target": "p_risk < 0.35, 3g-Jaccard 0.15-0.30",
-            "action": "Re-realize clause topology (subject/object assignment and subordination) while preserving all frozen numbers, citations, and canonical domain nouns.",
+            "target": "p_risk < 0.35, SeqRatio <= 0.56, 3g-Jaccard 0.15-0.30",
+            "action": "Re-realize clause topology and invert discourse order while preserving all frozen numbers, citations, and canonical domain nouns.",
         })
 
     return rx
@@ -231,14 +510,19 @@ def score_passage(
     neural_features: dict[str, float] | None = None,
     strip_latex: bool = False,
     normalize_to_250w: bool = True,
+    doc_white_profile: dict[str, Any] | None = None,
+    section: str | None = None,
 ) -> dict[str, Any]:
-    """Score a single passage/window using Tier1_ZeroML_AntiGoodhart_13f (+ optional capped Tier3 hybrid)."""
+    """Score a single passage/window using V3.1 dual-channel scoring
+    (`Tier1_ZeroML_AntiGoodhart_13f` + `AntiCompression_Guard_v31` + optional capped `Tier3_Hybrid_18f`)."""
     calib = load_calibrated_data()
     thresholds = calib["thresholds"]
     t1_cfg = calib["models"]["tier1_zeroml_antigoodhart_13f"]
     t3_cfg = calib["models"]["tier3_hybrid_antigoodhart_18f"]
+    guard_cfg = calib["models"].get("anti_compression_guard_v31", {})
 
     effective_strip = strip_latex or is_latex_text(text)
+    plain_for_check = strip_latex_to_plain(text) if effective_strip else re.sub(r"\s+", " ", text).strip()
     feat_bundle = extract_window_features(
         text,
         strip_latex=effective_strip,
@@ -246,22 +530,55 @@ def score_passage(
     )
     p_tier1, contribs_t1 = _linear_logistic_score(feat_bundle["tier1_13f"], t1_cfg)
 
-    p_tier3: float | None = None
-    p_final = p_tier1
-    effective_model = t1_cfg["model_name"]
+    spin_alert = bool(feat_bundle["paraphrase_spin"]["alert"])
+    kobak_100w = float(feat_bundle.get("aisigns_and_kobak", {}).get("kobak_100w", 0.0))
+    is_boilerplate = (
+        _is_boilerplate_declaration(plain_for_check, section=section, n_words=feat_bundle.get("n_words", 0))
+        and not spin_alert
+        and kobak_100w < 0.8
+    )
 
-    if mode == "hybrid" and neural_features is not None:
+    if is_boilerplate:
+        p_comp = 0.0
+        compression_flags: list[str] = []
+        p_v31 = min(p_tier1, float(guard_cfg.get("boilerplate_cap_p", 0.22)))
+        effective_model = f"{t1_cfg['model_name']}+BoilerplateExempt_v31"
+    else:
+        p_comp, compression_flags, prose_eligible = _compute_anti_compression_channel(
+            feat_bundle,
+            guard_cfg,
+            doc_white_profile=doc_white_profile,
+        )
+        if prose_eligible:
+            w_t1 = float(guard_cfg.get("blend_tier1_weight", 0.35))
+            w_cp = float(guard_cfg.get("blend_comp_weight", 0.65))
+            trigger_min = float(guard_cfg.get("tier1_trigger_min_comp_p", 0.35))
+            if compression_flags and p_comp >= trigger_min:
+                p_tier1_eff = _linear_logistic_score_saturated(
+                    feat_bundle["tier1_13f"],
+                    t1_cfg,
+                    sat_scale=float(guard_cfg.get("tanh_saturation_scale", 1.5)),
+                    logit_floor=float(guard_cfg.get("tier1_saturated_logit_floor", -1.2)),
+                )
+            else:
+                p_tier1_eff = p_tier1
+            p_v31 = max(p_tier1, w_t1 * p_tier1_eff + w_cp * p_comp)
+            effective_model = f"{t1_cfg['model_name']}+{guard_cfg.get('model_name', 'AntiCompression_Guard_v31')}"
+        else:
+            p_v31 = p_tier1
+            effective_model = t1_cfg["model_name"]
+
+    p_tier3: float | None = None
+    p_final = p_v31
+
+    if mode == "hybrid" and neural_features is not None and not is_boilerplate:
         merged = {**neural_features, **feat_bundle["tier1_13f"]}
         p_tier3, _ = _linear_logistic_score(merged, t3_cfg)
-        w1 = float(t3_cfg.get("hybrid_tier1_weight", 0.75))
-        w3 = float(t3_cfg.get("hybrid_tier3_weight", 0.25))
-        # Enforce strict <=25% neural blend ceiling
-        w3 = min(w3, 0.25)
+        w3 = min(float(t3_cfg.get("hybrid_tier3_weight", 0.25)), 0.25)
         w1 = 1.0 - w3
-        p_final = w1 * p_tier1 + w3 * p_tier3
-        effective_model = f"{t1_cfg['model_name']}+{t3_cfg['model_name']}(cap25)"
+        p_final = w1 * p_v31 + w3 * p_tier3
+        effective_model = f"{effective_model}+{t3_cfg['model_name']}(cap25)"
 
-    spin_alert = bool(feat_bundle["paraphrase_spin"]["alert"])
     verdict = _verdict_from_risk(p_final, spin_alert, thresholds)
     tier = _risk_tier(p_final, thresholds)
 
@@ -269,13 +586,20 @@ def score_passage(
         {"feature": k, "logit_contrib": v}
         for k, v in sorted(contribs_t1.items(), key=lambda kv: -kv[1])[:4]
     ]
-    prescriptions = build_rewrite_prescriptions(feat_bundle, p_final)
+    prescriptions = build_rewrite_prescriptions(feat_bundle, p_final, doc_white_profile=doc_white_profile)
+    score_100 = round(p_final * 100.0, 2)
 
     return {
         "p_risk": round(p_final, 4),
         "p_tier1": round(p_tier1, 4),
         "p_tier3": round(p_tier3, 4) if p_tier3 is not None else None,
-        "score_0_100": round(p_final * 100.0, 2),
+        "score_0_100": score_100,
+        "risk_0_100": score_100,
+        "tier1_risk_0_100": round(p_tier1 * 100.0, 2),
+        "anti_compression_risk_0_100": round(p_comp * 100.0, 2),
+        "compression_flags": compression_flags,
+        "boilerplate_exempt": is_boilerplate,
+        "spin_alert": spin_alert,
         "human_score_0_100": round((1.0 - p_final) * 100.0, 2),
         "verdict": verdict,
         "risk_tier": tier,
@@ -286,7 +610,7 @@ def score_passage(
     }
 
 
-def _build_sliding_windows_from_text(plain_text: str, window_words: int = 250, stride_words: int = 100) -> list[dict[str, Any]]:
+def _build_sliding_windows_from_text(plain_text: str, window_words: int = 250, stride_words: int = 50) -> list[dict[str, Any]]:
     words = plain_text.split()
     n = len(words)
     if n == 0:
@@ -317,8 +641,10 @@ def _score_sentence_entry(
     para_p_risk: float,
     doc_mixed_uk_us: bool,
     thresholds: dict[str, float],
+    enclosing_window_p: float | None = None,
+    boilerplate_exempt: bool = False,
 ) -> dict[str, Any]:
-    """Compute calibrated sentence-level AI risk (0-100), human probability, label, and plain-English reasons."""
+    """Compute calibrated V3.1 sentence-level AI risk (0-100), human probability, label, and plain-English reasons."""
     fb = extract_window_features(sent_text, strip_latex=False, normalize_to_250w=False)
     n_words = int(fb.get("n_words", 0))
     t1 = fb.get("tier1_13f", {})
@@ -332,7 +658,7 @@ def _score_sentence_entry(
     ai_reasons: list[str] = []
     human_reasons: list[str] = []
 
-    # --- Explicit AI / Paraphrase-Spin Evidence ---
+    # --- Explicit AI / Paraphrase-Spin / V3.1 Compression Evidence ---
     kobak_hits = ais.get("kobak_hits", [])
     if kobak_hits:
         ai_boost += min(0.40, 0.16 * len(kobak_hits))
@@ -359,6 +685,10 @@ def _score_sentence_entry(
         ai_boost += 0.12
         ai_reasons.append("Formulaic negative parallelism")
 
+    if float(fb.get("symmetric_parallelism_100w", 0.0)) > 0.0:
+        ai_boost += 0.16
+        ai_reasons.append("Symmetric mirrored clause parallelism (OP-4b)")
+
     if ais.get("empty_filler_count", 0) > 0:
         ai_boost += 0.08
         ai_reasons.append("Wordy filler phrasing")
@@ -372,12 +702,24 @@ def _score_sentence_entry(
         ai_reasons.append("Mixed UK/US spelling signal")
 
     func_pct = float(sty.get("func_word_pct", 28.0))
+    art_1k = float(fb.get("articles_per_1k", 45.0))
+    par_ratio = float(fb.get("prep_to_article_ratio", 2.4))
+    hyph_1k = float(fb.get("hyphen_stack_rate", 40.0))
+    nums_100w = float(t1.get("nums_100w", 0.0))
+    math_100w = float(t1.get("math_100w", 0.0))
+
     if n_words >= 12 and func_pct < 22.0:
         ai_boost += 0.14
         ai_reasons.append(f"Compressed telegraphic phrasing (function words {func_pct:.1f}%)")
 
-    nums_100w = float(t1.get("nums_100w", 0.0))
-    math_100w = float(t1.get("math_100w", 0.0))
+    if n_words >= 16 and math_100w <= 4.5 and art_1k < 25.0 and par_ratio > 3.5:
+        ai_boost += 0.14
+        ai_reasons.append(f"Article starvation & preposition stuffing (articles={art_1k:.1f}/1k, prep/art={par_ratio:.2f})")
+
+    if n_words >= 16 and math_100w <= 4.5 and hyph_1k >= 85.0:
+        ai_boost += 0.08
+        ai_reasons.append(f"Dense hyphenated modifier stack ({hyph_1k:.1f}/1k)")
+
     if float(t1.get("gen_op_pct", 0.0)) >= 50.0 and nums_100w == 0.0 and math_100w == 0.0:
         ai_boost += 0.07
         ai_reasons.append("Generic subject opener without quantitative anchor")
@@ -399,13 +741,13 @@ def _score_sentence_entry(
         human_credit += 0.12
         human_reasons.append("Contains formal mathematical or statistical notation")
 
-    if float(t1.get("op_dom_pct", 0.0)) >= 50.0 or float(t1.get("acronyms_pct", 0.0)) >= 4.0:
+    if (float(t1.get("op_dom_pct", 0.0)) >= 50.0 or float(t1.get("acronyms_pct", 0.0)) >= 4.0) and par_ratio <= 3.5:
         human_credit += 0.08
         human_reasons.append("Anchored in specific domain terminology")
 
-    if n_words >= 10 and 25.0 <= func_pct <= 36.0 and ai_boost < 0.15:
-        human_credit += 0.10
-        human_reasons.append("Natural analytic function-word balance")
+    if n_words >= 10 and 25.0 <= func_pct <= 36.0 and art_1k >= 38.0 and par_ratio <= 3.0 and ai_boost < 0.15:
+        human_credit += 0.12
+        human_reasons.append("Natural analytic article and function-word balance")
 
     if float(sty.get("passive_pct", 0.0)) > 0.0 and ai_boost < 0.15:
         human_credit += 0.06
@@ -416,9 +758,16 @@ def _score_sentence_entry(
         human_reasons.append("Direct empirical cross-reference or statistical anchor")
 
     sent_intrinsic = max(0.03, min(0.97, 0.38 + ai_boost - human_credit))
-    # Give direct sentence-level evidence stronger weight when explicit tells or strong human anchors appear
     para_w = 0.18 if (ai_boost >= 0.30 or human_credit >= 0.26) else 0.32
-    sent_p = max(0.02, min(0.98, para_w * para_p_risk + (1.0 - para_w) * sent_intrinsic))
+    sent_local_p = max(0.02, min(0.98, para_w * para_p_risk + (1.0 - para_w) * sent_intrinsic))
+
+    if boilerplate_exempt and not cleft_hits and not kobak_hits:
+        sent_p = min(sent_local_p, 0.22)
+    elif enclosing_window_p is not None:
+        # V3.1 Turnitin 250w window propagation: 0.55 * max_enclosing_window_p + 0.45 * local_p
+        sent_p = max(0.02, min(0.98, 0.55 * float(enclosing_window_p) + 0.45 * sent_local_p))
+    else:
+        sent_p = sent_local_p
 
     sent_spin = bool(cleft_hits) or (bool(kobak_hits) and (bool(spin.get("uk_hits")) or ais.get("superficial_ing_count", 0) > 0))
     label = _verdict_from_risk(sent_p, sent_spin, thresholds)
@@ -506,6 +855,25 @@ def _build_confidence_summary(
     )
 
 
+def _max_enclosing_window_p(
+    w_start: int,
+    w_end: int,
+    windows_250w: list[dict[str, Any]],
+) -> float | None:
+    """Return the maximum `p_risk` across all 250w windows overlapping `[w_start, w_end)`."""
+    if not windows_250w or w_end <= w_start:
+        return None
+    best: float | None = None
+    for w in windows_250w:
+        ws = int(w["start_word"])
+        we = int(w["end_word"])
+        if ws < w_end and we > w_start:
+            pv = float(w["p_risk"])
+            if best is None or pv > best:
+                best = pv
+    return best
+
+
 def detect_document(
     text: str | None = None,
     source_path: str | Path | None = None,
@@ -513,14 +881,17 @@ def detect_document(
     hf_cache: str | Path | None = None,
     python_ml: str | Path | None = None,
     threshold: float = 0.42,
+    doc_white_profile: dict[str, Any] | None = None,
+    lm_endpoint: str | None = None,
 ) -> dict[str, Any]:
-    """Run full Mode B offline detection on a raw string or `.tex`/`.md`/`.docx`/`.txt` document.
+    """Run full Mode B V3.1 offline detection on a raw string or `.tex`/`.md`/`.docx`/`.txt` document.
 
-    Emits Walter-compatible + richer JSON containing:
-    `score_0_100`, `human_probability_0_100`, `confidence_summary`, `verdict`,
-    `paragraph_scores`, `sentence_scores`, `most_ai_sentences`, `most_human_sentences`,
-    `high_risk_spans`, `spin_alerts`, `stylometric_profile`, `rewrite_prescriptions`,
-    and `offline_proxy_disclaimer`.
+    Emits Walter-compatible + V3.1 dual-channel JSON containing:
+    `score_0_100`, `risk_0_100`, `tier1_risk_0_100`, `anti_compression_risk_0_100`,
+    `human_probability_0_100`, `confidence_summary`, `verdict`, `windows_250w`,
+    `window_scores`, `paragraph_scores`, `sentence_scores`, `most_ai_sentences`,
+    `most_human_sentences`, `high_risk_spans`, `spin_alerts`, `stylometric_profile`,
+    `rewrite_prescriptions`, `neural_unavailable_warning`, and `offline_proxy_disclaimer`.
     """
     raw_input: str | None = None
     if source_path is not None:
@@ -563,15 +934,26 @@ def detect_document(
         full_plain = "\n\n".join(u["plain_text"] for u in para_records)
         doc_format = "latex" if is_tex else "text"
 
-    windows = _build_sliding_windows_from_text(full_plain, window_words=250, stride_words=100)
+    # Track exact word offsets of every paragraph in `full_plain` for 250w window propagation
+    word_cursor = 0
+    for p in para_records:
+        p_wc = len(p["plain_text"].split())
+        p["word_start"] = word_cursor
+        p["word_end"] = word_cursor + p_wc
+        word_cursor += p_wc
 
-    # Optional Channel 2: neural scoring (with guaranteed graceful fallback!)
+    # V3.1 Turnitin-matched overlapping 250w sliding windows (`stride_words=50`)
+    windows = _build_sliding_windows_from_text(full_plain, window_words=250, stride_words=50)
+
+    # Optional Channel 2: neural scoring (with guaranteed graceful fallback & loud warning!)
     neural_status: dict[str, Any] = {
         "requested": mode == "hybrid",
         "used": False,
         "backend": "none",
         "fallback_reason": None,
+        "neural_unavailable_warning": None,
     }
+    neural_unavailable_warning: str | None = None
     win_neural: list[dict[str, float] | None] = [None] * len(windows)
     para_neural: list[dict[str, float] | None] = [None] * len(para_records)
     effective_mode = "zero_ml"
@@ -580,7 +962,12 @@ def detect_document(
         # Score sliding windows + paragraphs >= 40 words in one batched call to avoid repeated model loads
         scoreable_para_indices = [i for i, p in enumerate(para_records) if p["word_count"] >= 40]
         batch_texts = [w["text"] for w in windows] + [para_records[i]["plain_text"] for i in scoreable_para_indices]
-        nres = score_texts_neural(batch_texts, hf_cache=hf_cache, python_ml=python_ml)
+        nres = score_texts_neural(
+            batch_texts,
+            hf_cache=hf_cache,
+            python_ml=python_ml,
+            endpoint_url=lm_endpoint,
+        )
         if nres.get("available") and len(nres.get("features", [])) == len(batch_texts):
             feats_all = nres["features"]
             win_neural = feats_all[: len(windows)]
@@ -593,18 +980,30 @@ def detect_document(
                 "backend": nres.get("backend"),
                 "hf_cache": nres.get("hf_cache"),
                 "python_ml": nres.get("python_ml"),
+                "endpoint_url": nres.get("endpoint_url"),
                 "fallback_reason": None,
+                "neural_unavailable_warning": None,
             }
         else:
+            reason = nres.get("fallback_reason", "neural_unavailable")
+            neural_unavailable_warning = nres.get("neural_unavailable_warning") or (
+                f"WARNING: Hybrid neural oracle unavailable ({reason}); "
+                "fell back to zero_ml dual-channel detection without LM perplexity-flatness scoring."
+            )
             neural_status = {
                 "requested": True,
                 "used": False,
                 "backend": nres.get("backend", "none"),
-                "fallback_reason": nres.get("fallback_reason", "neural_unavailable"),
+                "fallback_reason": reason,
+                "neural_unavailable_warning": neural_unavailable_warning,
             }
 
-    # Score 250w windows
+    calib = load_calibrated_data()
+    thresholds_cfg = calib["thresholds"]
+
+    # Score overlapping 250w windows
     window_scores: list[dict[str, Any]] = []
+    windows_250w: list[dict[str, Any]] = []
     for idx, w in enumerate(windows):
         sc = score_passage(
             w["text"],
@@ -612,7 +1011,10 @@ def detect_document(
             neural_features=win_neural[idx],
             strip_latex=False,
             normalize_to_250w=True,
+            doc_white_profile=doc_white_profile,
         )
+        w_feats = sc["features"]
+        w_t1 = w_feats.get("tier1_13f", {})
         window_scores.append({
             "window_id": w["window_id"],
             "word_start": w["word_start"],
@@ -621,17 +1023,44 @@ def detect_document(
             "p_tier1": sc["p_tier1"],
             "p_tier3": sc["p_tier3"],
             "score_0_100": sc["score_0_100"],
+            "risk_0_100": sc["risk_0_100"],
+            "tier1_risk_0_100": sc["tier1_risk_0_100"],
+            "anti_compression_risk_0_100": sc["anti_compression_risk_0_100"],
+            "prep_to_article_ratio": w_feats.get("prep_to_article_ratio", 0.0),
+            "articles_per_1k": w_feats.get("articles_per_1k", 0.0),
+            "compression_flags": sc["compression_flags"],
             "verdict": sc["verdict"],
             "risk_tier": sc["risk_tier"],
-            "spin_alert": sc["features"]["paraphrase_spin"]["alert"],
+            "spin_alert": sc["spin_alert"],
             "top_ai_risk_drivers": sc["top_ai_risk_drivers"],
         })
+        windows_250w.append({
+            "window_id": w["window_id"],
+            "start_word": w["word_start"],
+            "end_word": w["word_end"],
+            "word_start": w["word_start"],
+            "word_end": w["word_end"],
+            "p_risk": sc["p_risk"],
+            "risk_0_100": sc["risk_0_100"],
+            "score_0_100": sc["score_0_100"],
+            "tier1_risk_0_100": sc["tier1_risk_0_100"],
+            "anti_compression_risk_0_100": sc["anti_compression_risk_0_100"],
+            "prep_to_article_ratio": w_feats.get("prep_to_article_ratio", 0.0),
+            "articles_per_1k": w_feats.get("articles_per_1k", 0.0),
+            "math_100w": float(w_t1.get("math_100w", 0.0)),
+            "compression_flags": sc["compression_flags"],
+            "verdict": sc["verdict"],
+            "risk_tier": sc["risk_tier"],
+            "text_preview": w["text"][:160],
+        })
 
-    # Score paragraphs
+    # Score paragraphs & propagate enclosing 250w window risk (`0.55 * max_enclosing_window_p + 0.45 * local_p`)
+    # whenever the document actually spans multiple overlapping 250w sliding windows.
     paragraph_scores: list[dict[str, Any]] = []
     high_risk_spans: list[dict[str, Any]] = []
     spin_alerts: list[dict[str, Any]] = []
     rewrite_prescriptions: list[dict[str, Any]] = []
+    use_window_prop = len(windows_250w) > 1
 
     for idx, p in enumerate(para_records):
         sc = score_passage(
@@ -640,8 +1069,31 @@ def detect_document(
             neural_features=para_neural[idx],
             strip_latex=False,
             normalize_to_250w=True,
+            doc_white_profile=doc_white_profile,
+            section=p.get("section"),
         )
         p_spin = sc["features"]["paraphrase_spin"]
+        local_p = float(sc["p_risk"])
+        is_bp = bool(sc.get("boilerplate_exempt", False))
+        enclosing_p = (
+            _max_enclosing_window_p(p["word_start"], p["word_end"], windows_250w)
+            if (use_window_prop and not is_bp)
+            else None
+        )
+        if enclosing_p is not None:
+            eff_p = round(0.55 * enclosing_p + 0.45 * local_p, 4)
+        else:
+            eff_p = round(local_p, 4)
+
+        eff_score_100 = round(eff_p * 100.0, 2)
+        eff_verdict = _verdict_from_risk(eff_p, bool(p_spin["alert"]), thresholds_cfg)
+        eff_tier = _risk_tier(eff_p, thresholds_cfg)
+        eff_prescriptions = (
+            build_rewrite_prescriptions(sc["features"], eff_p, doc_white_profile=doc_white_profile)
+            if abs(eff_p - local_p) >= 0.05
+            else sc["prescriptions"]
+        )
+
         entry = {
             "unit_id": p["unit_id"],
             "section": p["section"],
@@ -650,12 +1102,19 @@ def detect_document(
             "line_start": p["line_start"],
             "line_end": p["line_end"],
             "word_count": p["word_count"],
-            "p_risk": sc["p_risk"],
+            "p_risk": eff_p,
+            "p_local": round(local_p, 4),
+            "p_enclosing_window_250w": round(enclosing_p, 4) if enclosing_p is not None else None,
             "p_tier1": sc["p_tier1"],
             "p_tier3": sc["p_tier3"],
-            "score_0_100": sc["score_0_100"],
-            "verdict": sc["verdict"],
-            "risk_tier": sc["risk_tier"],
+            "score_0_100": eff_score_100,
+            "risk_0_100": eff_score_100,
+            "tier1_risk_0_100": sc["tier1_risk_0_100"],
+            "anti_compression_risk_0_100": sc["anti_compression_risk_0_100"],
+            "compression_flags": sc["compression_flags"],
+            "boilerplate_exempt": is_bp,
+            "verdict": eff_verdict,
+            "risk_tier": eff_tier,
             "spin_alert": p_spin["alert"],
             "spin_score_0_100": p_spin["spin_score_0_100"],
             "top_ai_risk_drivers": sc["top_ai_risk_drivers"],
@@ -673,16 +1132,20 @@ def detect_document(
                 "preview": p["plain_text"][:160],
             })
 
-        if sc["p_risk"] >= threshold or p_spin["alert"]:
+        if eff_p >= threshold or p_spin["alert"]:
             high_risk_spans.append({
                 "unit_id": p["unit_id"],
                 "section": p["section"],
                 "line_start": p["line_start"],
                 "line_end": p["line_end"],
-                "p_risk": sc["p_risk"],
-                "score_0_100": sc["score_0_100"],
-                "verdict": sc["verdict"],
-                "risk_tier": sc["risk_tier"],
+                "p_risk": eff_p,
+                "score_0_100": eff_score_100,
+                "risk_0_100": eff_score_100,
+                "tier1_risk_0_100": sc["tier1_risk_0_100"],
+                "anti_compression_risk_0_100": sc["anti_compression_risk_0_100"],
+                "compression_flags": sc["compression_flags"],
+                "verdict": eff_verdict,
+                "risk_tier": eff_tier,
                 "spin_alert": p_spin["alert"],
                 "top_ai_risk_drivers": sc["top_ai_risk_drivers"],
                 "preview": p["plain_text"][:180],
@@ -690,31 +1153,42 @@ def detect_document(
             rewrite_prescriptions.append({
                 "unit_id": p["unit_id"],
                 "section": p["section"],
-                "p_risk": sc["p_risk"],
-                "verdict": sc["verdict"],
-                "actions": sc["prescriptions"],
+                "p_risk": eff_p,
+                "verdict": eff_verdict,
+                "actions": eff_prescriptions,
             })
 
     # Overall document score: mean of 250w windows if present, else word-weighted paragraph mean
     if window_scores:
         overall_p = sum(w["p_risk"] for w in window_scores) / len(window_scores)
+        overall_t1_100 = round(sum(w["tier1_risk_0_100"] for w in window_scores) / len(window_scores), 2)
+        overall_comp_100 = round(
+            sum(w["anti_compression_risk_0_100"] for w in window_scores) / len(window_scores), 2
+        )
     elif paragraph_scores:
         tot_w = sum(max(1, p["word_count"]) for p in paragraph_scores)
         overall_p = sum(p["p_risk"] * max(1, p["word_count"]) for p in paragraph_scores) / tot_w
+        overall_t1_100 = round(
+            sum(p["tier1_risk_0_100"] * max(1, p["word_count"]) for p in paragraph_scores) / tot_w, 2
+        )
+        overall_comp_100 = round(
+            sum(p["anti_compression_risk_0_100"] * max(1, p["word_count"]) for p in paragraph_scores) / tot_w, 2
+        )
     else:
         overall_p = 0.0
+        overall_t1_100 = 0.0
+        overall_comp_100 = 0.0
 
     # Document-wide stylometric profile
     doc_feats = extract_window_features(full_plain, strip_latex=False, normalize_to_250w=False)
     doc_spin = doc_feats["paraphrase_spin"]
     any_spin = bool(spin_alerts) or bool(doc_spin["alert"])
 
-    calib = load_calibrated_data()
-    overall_verdict = _verdict_from_risk(overall_p, any_spin, calib["thresholds"])
+    overall_verdict = _verdict_from_risk(overall_p, any_spin, thresholds_cfg)
     score_100 = round(overall_p * 100.0, 2)
     human_prob_100 = round(100.0 - score_100, 2)
 
-    # Sentence-level risk scoring, character offsets, and ranked Most-AI / Most-Human cards
+    # Sentence-level risk scoring, character offsets, 250w window propagation, and ranked Most-AI / Most-Human cards
     offset_ref = raw_input if (raw_input is not None and doc_format != "latex") else full_plain
     offset_cursor = 0
     sentence_scores: list[dict[str, Any]] = []
@@ -723,14 +1197,25 @@ def detect_document(
 
     for p, p_entry in zip(para_records, paragraph_scores):
         p_sents = split_sentences(p["plain_text"], latex_aware=False)
+        s_word_cursor = p["word_start"]
+        is_bp = bool(p_entry.get("boilerplate_exempt", False))
         for s_txt in p_sents:
             st_off, en_off = _find_sentence_span(offset_ref, s_txt, offset_cursor)
             offset_cursor = max(offset_cursor, en_off)
+            s_wc = len(s_txt.split())
+            s_enclosing_p = (
+                _max_enclosing_window_p(s_word_cursor, s_word_cursor + max(1, s_wc), windows_250w)
+                if (use_window_prop and not is_bp)
+                else None
+            )
+            s_word_cursor += s_wc
             s_eval = _score_sentence_entry(
                 s_txt,
-                para_p_risk=float(p_entry["p_risk"]),
+                para_p_risk=float(p_entry["p_local"]),
                 doc_mixed_uk_us=doc_mixed_uk_us,
-                thresholds=calib["thresholds"],
+                thresholds=thresholds_cfg,
+                enclosing_window_p=s_enclosing_p,
+                boilerplate_exempt=is_bp,
             )
             sentence_scores.append({
                 "index": sent_global_idx,
@@ -801,17 +1286,23 @@ def detect_document(
         "mode_requested": mode,
         "mode_effective": effective_mode,
         "neural_status": neural_status,
+        "neural_unavailable_warning": neural_unavailable_warning,
+        "doc_white_profile_used": bool(doc_white_profile),
         "threshold": threshold,
         "score_0_100": score_100,
+        "risk_0_100": score_100,
+        "tier1_risk_0_100": overall_t1_100,
+        "anti_compression_risk_0_100": overall_comp_100,
         "human_score_0_100": human_prob_100,
         "human_probability_0_100": human_prob_100,
         "confidence_summary": confidence_summary,
         "p_risk": round(overall_p, 4),
         "verdict": overall_verdict,
-        "risk_tier": _risk_tier(overall_p, calib["thresholds"]),
+        "risk_tier": _risk_tier(overall_p, thresholds_cfg),
         "flagged_paragraph_count": len(high_risk_spans),
         "total_paragraph_count": len(paragraph_scores),
         "window_scores": window_scores,
+        "windows_250w": windows_250w,
         "paragraph_scores": paragraph_scores,
         "sentence_scores": sentence_scores,
         "most_ai_sentences": most_ai_sentences,

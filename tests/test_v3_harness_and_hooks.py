@@ -896,7 +896,7 @@ class TestV3CLIHarnessAnd21ToolMCP(unittest.TestCase):
             self.assertTrue(Path(out_path).is_file())
 
     def test_v3_sdk_exports_and_zero_personal_path_hygiene(self) -> None:
-        self.assertEqual(prose_humanizer.__version__, "3.0.0")
+        self.assertEqual(prose_humanizer.__version__, "3.1.0")
         for sym in (
             "load_contract",
             "load_all_contracts",

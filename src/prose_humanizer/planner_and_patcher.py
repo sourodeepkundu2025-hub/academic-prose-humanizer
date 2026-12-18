@@ -15,8 +15,10 @@ from __future__ import annotations
 
 from collections import Counter
 from datetime import datetime, timezone
+import inspect
 from pathlib import Path
 import re
+from statistics import median
 from typing import Any
 
 from prose_humanizer import OFFLINE_PROXY_DISCLAIMER, __version__
@@ -37,9 +39,200 @@ from prose_humanizer.locks_and_freeze import (
     build_clean_sentence_locks,
     freeze_protected_tokens,
     parse_document,
+    split_sentences,
     verify_clean_sentence_locks,
 )
 from prose_humanizer.turnitin_ingest import align_turnitin_to_source, ingest_turnitin_report
+
+
+_BOILERPLATE_SECTION_RE = re.compile(
+    r"\b(?:acknowledg(?:e)?ments?|author\s+contributions?|funding|competing\s+interests?|"
+    r"conflict(?:s)?\s+of\s+interest|ethics(?:\s+declarations?)?|correspondence|"
+    r"additional\s+information|publisher'?s?\s+note|data\s+availability|code\s+availability)\b",
+    re.IGNORECASE,
+)
+_ARTICLES_SET = frozenset({"the", "a", "an"})
+_PREPS_SET = frozenset({
+    "in", "of", "to", "for", "with", "on", "at", "from", "by", "about", "as",
+    "into", "like", "through", "after", "over", "between", "out", "against",
+    "during", "without", "before", "under", "around", "among", "across", "via",
+    "upon", "within", "toward", "towards", "throughout", "per",
+})
+
+
+def _extract_feature_value(feat_bundle: dict[str, Any], key: str, default: float = 0.0) -> float:
+    """Safely extract a numeric feature from top-level or nested V3.0/V3.1 feature dicts."""
+    if not isinstance(feat_bundle, dict):
+        return default
+    for container in (
+        feat_bundle,
+        feat_bundle.get("stylometry"),
+        feat_bundle.get("tier1_13f"),
+        feat_bundle.get("v31_features"),
+        feat_bundle.get("anti_compression"),
+    ):
+        if isinstance(container, dict) and key in container and container[key] is not None:
+            try:
+                return float(container[key])
+            except (TypeError, ValueError):
+                pass
+    return default
+
+
+def _fallback_article_prep_metrics(plain_text: str) -> tuple[float, float, float, float]:
+    """Pure-stdlib fallback for (articles_per_1k, of_per_1k, preps_per_1k, prep_to_article_ratio)."""
+    toks = re.findall(r"[A-Za-z]+", plain_text.lower())
+    n = max(1, len(toks))
+    art = sum(1 for t in toks if t in _ARTICLES_SET)
+    of_c = sum(1 for t in toks if t == "of")
+    preps = sum(1 for t in toks if t in _PREPS_SET)
+    art_1k = 1000.0 * art / n
+    of_1k = 1000.0 * of_c / n
+    preps_1k = 1000.0 * preps / n
+    ratio = preps_1k / max(art_1k, 8.0)
+    return round(art_1k, 2), round(of_1k, 2), round(preps_1k, 2), round(ratio, 3)
+
+
+def _score_passage_with_profile(
+    text: str,
+    *,
+    mode: str = "zero_ml",
+    strip_latex: bool = False,
+    doc_white_profile: dict[str, Any] | None = None,
+) -> dict[str, Any]:
+    """Call `score_passage`, passing `doc_white_profile` when supported by the loaded detector."""
+    params = inspect.signature(score_passage).parameters
+    kwargs: dict[str, Any] = {"mode": mode, "strip_latex": strip_latex}
+    if "doc_white_profile" in params:
+        kwargs["doc_white_profile"] = doc_white_profile
+    return score_passage(text, **kwargs)
+
+
+def compute_document_white_profile(
+    sentences: list[dict[str, Any]],
+    units_by_id: dict[str, dict[str, Any]] | None = None,
+) -> dict[str, Any] | None:
+    """Compute a document-local stylometric anchor profile across LOCKED_CLEAN body/abstract sentences."""
+    primary_sents: list[dict[str, Any]] = []
+    fallback_sents: list[dict[str, Any]] = []
+
+    for s in sentences:
+        if not str(s.get("lock_status", "")).startswith("LOCKED_"):
+            continue
+        plain = str(s.get("plain_text") or "").strip()
+        if not plain or len(plain.split()) < 3:
+            continue
+        sec = str(s.get("section") or "")
+        u = (units_by_id or {}).get(str(s.get("unit_id") or "")) if units_by_id else None
+        if u is not None:
+            sec = str(u.get("section") or sec)
+            etype = str(u.get("element_type") or "body_paragraph")
+        else:
+            etype = str(s.get("element_type") or "body_paragraph")
+
+        fallback_sents.append(s)
+        is_body_or_abs = etype in {"body_paragraph", "abstract", "paragraph", "text", "list_item"}
+        if is_body_or_abs and not _BOILERPLATE_SECTION_RE.search(sec):
+            primary_sents.append(s)
+
+    primary_words = sum(len(str(s.get("plain_text") or "").split()) for s in primary_sents)
+    pool = primary_sents if primary_words >= 40 else fallback_sents
+    pool_words = sum(len(str(s.get("plain_text") or "").split()) for s in pool)
+    if pool_words < 30 or not pool:
+        return None
+
+    white_text = " ".join(str(s.get("plain_text") or "").strip() for s in pool if str(s.get("plain_text") or "").strip())
+    feats = extract_window_features(white_text, strip_latex=False, normalize_to_250w=False)
+
+    # Compute median_mtld over ~180-250w locked prose chunks (or per-unit chunks) so long docs don't drift
+    mtld_samples: list[float] = []
+    chunk_buf: list[str] = []
+    chunk_wc = 0
+    for s in pool:
+        pt = str(s.get("plain_text") or "").strip()
+        if not pt:
+            continue
+        wc = len(pt.split())
+        chunk_buf.append(pt)
+        chunk_wc += wc
+        if chunk_wc >= 180:
+            cf = extract_window_features(" ".join(chunk_buf), strip_latex=False, normalize_to_250w=False)
+            mtld_samples.append(_extract_feature_value(cf, "mtld", 0.0))
+            chunk_buf = []
+            chunk_wc = 0
+    if chunk_buf and chunk_wc >= 45:
+        cf = extract_window_features(" ".join(chunk_buf), strip_latex=False, normalize_to_250w=False)
+        mtld_samples.append(_extract_feature_value(cf, "mtld", 0.0))
+
+    whole_mtld = _extract_feature_value(feats, "mtld", 160.0)
+    median_mtld = round(float(median(mtld_samples)), 2) if mtld_samples else round(whole_mtld, 2)
+
+    fb_art, fb_of, fb_preps, fb_ratio = _fallback_article_prep_metrics(white_text)
+    articles_per_1k = _extract_feature_value(feats, "articles_per_1k", -1.0)
+    if articles_per_1k < 0.0:
+        articles_per_1k = fb_art
+    of_per_1k = _extract_feature_value(feats, "of_per_1k", -1.0)
+    if of_per_1k < 0.0:
+        of_per_1k = fb_of
+    preps_per_1k = _extract_feature_value(feats, "preps_per_1k", -1.0)
+    if preps_per_1k < 0.0:
+        preps_per_1k = fb_preps
+    prep_art_ratio = _extract_feature_value(feats, "prep_to_article_ratio", -1.0)
+    if prep_art_ratio < 0.0:
+        prep_art_ratio = fb_ratio
+
+    return {
+        "sentence_count": len(pool),
+        "word_count": pool_words,
+        "median_mtld": median_mtld,
+        "mtld": round(whole_mtld, 2),
+        "articles_per_1k": round(articles_per_1k, 2),
+        "of_per_1k": round(of_per_1k, 2),
+        "preps_per_1k": round(preps_per_1k, 2),
+        "prep_art_ratio": round(prep_art_ratio, 3),
+        "prep_to_article_ratio": round(prep_art_ratio, 3),
+        "hyphen_stack_rate": round(_extract_feature_value(feats, "hyphen_stack_rate", 0.0), 2),
+        "mean_sl": round(_extract_feature_value(feats, "mean_sl", 0.0), 2),
+        "cv_sl": round(_extract_feature_value(feats, "cv_sl", 0.0), 4),
+        "adj_delta_sl": round(_extract_feature_value(feats, "adj_delta_sl", 0.0), 2),
+        "op_dom_pct": round(_extract_feature_value(feats, "op_dom_pct", 0.0), 2),
+        "gen_op_pct": round(_extract_feature_value(feats, "gen_op_pct", 0.0), 2),
+        "func_word_pct": round(_extract_feature_value(feats, "func_word_pct", 0.0), 2),
+    }
+
+
+def _unit_uses_sentence_per_line(u: dict[str, Any], usents: list[dict[str, Any]]) -> bool:
+    """Detect whether a parsed source unit formats one sentence per line (ING-6)."""
+    raw = str(u.get("raw_text", ""))
+    if "\n" not in raw or len(usents) < 2:
+        return False
+    body = raw
+    prefix = str(u.get("prefix", ""))
+    suffix = str(u.get("suffix", ""))
+    if prefix and body.startswith(prefix):
+        body = body[len(prefix) :]
+    if suffix and body.endswith(suffix):
+        body = body[: -len(suffix)]
+
+    cursor = 0
+    nl_gaps = 0
+    total_gaps = 0
+    for idx in range(len(usents) - 1):
+        s_cur = str(usents[idx].get("raw_text", ""))
+        s_nxt = str(usents[idx + 1].get("raw_text", ""))
+        pos_cur = body.find(s_cur, cursor)
+        if pos_cur < 0:
+            continue
+        after_cur = pos_cur + len(s_cur)
+        pos_nxt = body.find(s_nxt, after_cur)
+        if pos_nxt < 0:
+            continue
+        gap = body[after_cur:pos_nxt]
+        total_gaps += 1
+        if "\n" in gap:
+            nl_gaps += 1
+        cursor = pos_nxt
+    return total_gaps > 0 and (nl_gaps / total_gaps) >= 0.5
 
 
 def _extract_canonical_seam_nouns(context_before: str, context_after: str, top_k: int = 12) -> list[str]:
@@ -176,9 +369,21 @@ def create_rewrite_plan(
 
     # Group sentences by unit and form contiguous editable spans (Rule BB-2, 1 span per packet!)
     sents_by_unit: dict[str, list[dict[str, Any]]] = {}
+    sent_word_ranges: dict[str, tuple[int, int]] = {}
+    locked_sent_ranges: list[tuple[str, int, int]] = []
+    word_cursor = 0
     for s in sentences:
         sents_by_unit.setdefault(s["unit_id"], []).append(s)
+        sw = max(1, len(str(s.get("plain_text") or "").split()))
+        w_start = word_cursor
+        w_end = word_cursor + sw
+        word_cursor = w_end
+        sid_key = str(s.get("sentence_id") or "")
+        sent_word_ranges[sid_key] = (w_start, w_end)
+        if str(s.get("lock_status", "")).startswith("LOCKED_"):
+            locked_sent_ranges.append((sid_key, w_start, w_end))
 
+    doc_white_profile = compute_document_white_profile(sentences, units_by_id=units_by_id)
     locks = build_clean_sentence_locks(sentences)
     packets: list[dict[str, Any]] = []
     span_counter = 0
@@ -228,8 +433,26 @@ def create_rewrite_plan(
                 freeze_terms=freeze_terms,
             )
 
-            # Current stylometric & Mode B baseline for this span
-            span_score = score_passage(plain_span, mode="zero_ml", strip_latex=False)
+            # Current stylometric & Mode B baseline for this span (anchored to doc_white_profile if available)
+            span_score = _score_passage_with_profile(
+                plain_span,
+                mode="zero_ml",
+                strip_latex=False,
+                doc_white_profile=doc_white_profile,
+            )
+
+            # Rule BB-5: Detect whether >= 2 LOCKED_WHITE sentences share a 250w window with this span
+            span_sids = {str(s.get("sentence_id") or "") for s in span_sents}
+            first_w_start = sent_word_ranges.get(str(span_sents[0].get("sentence_id") or ""), (0, 0))[0]
+            last_w_end = sent_word_ranges.get(str(span_sents[-1].get("sentence_id") or ""), (first_w_start, first_w_start))[1]
+            adj_locked_ids = [
+                lsid
+                for lsid, lw_start, lw_end in locked_sent_ranges
+                if lsid not in span_sids and lw_end > (first_w_start - 250) and lw_start < (last_w_end + 250)
+            ]
+            adjacent_locked_white_count = len(adj_locked_ids)
+            adjacent_locked_white_bleed_risk = adjacent_locked_white_count >= 2
+
             priority_reason = (
                 "AI_PARAPHRASED_PURPLE"
                 if any(s["lock_status"] == "EDITABLE_AI_PARAPHRASED" for s in span_sents)
@@ -259,6 +482,9 @@ def create_rewrite_plan(
                 "context_before_raw_readonly": ctx_before_raw,
                 "context_after_raw_readonly": ctx_after_raw,
                 "canonical_seam_nouns": seam_nouns,
+                "adjacent_locked_white_count": adjacent_locked_white_count,
+                "adjacent_locked_white_sentence_ids": adj_locked_ids[:12],
+                "adjacent_locked_white_bleed_risk": adjacent_locked_white_bleed_risk,
                 "original_raw": raw_span,
                 "original_plain": plain_span,
                 "original_sha256": sha256_text(raw_span),
@@ -304,8 +530,10 @@ def create_rewrite_plan(
             "locked_clean_sentences": len(locks),
             "editable_span_packets": len(packets),
             "editable_sentences": sum(p["sentence_count"] for p in packets),
+            "bb5_bleed_risk_spans": sum(1 for p in packets if p.get("adjacent_locked_white_bleed_risk")),
             "short_span_packing": False,
         },
+        "document_white_profile": doc_white_profile,
         "target_bands": calib["target_bands"],
         "locks": locks,
         "structural_invariants": parsed_doc["structural_invariants"],
@@ -499,6 +727,20 @@ def apply_verified_patches(
     for s in parsed_src["sentences"]:
         sents_by_unit.setdefault(s["unit_id"], []).append(s)
 
+    # Detect document-level sentence-per-line convention for 1-sentence units (ING-6)
+    multi_sent_units = [
+        u for u in parsed_src["units"]
+        if len(sents_by_unit.get(u["unit_id"], [])) >= 2 and u.get("element_type") in {"body_paragraph", "abstract", "paragraph", "text"}
+    ]
+    doc_sent_per_line_count = sum(
+        1 for u in multi_sent_units if _unit_uses_sentence_per_line(u, sents_by_unit.get(u["unit_id"], []))
+    )
+    doc_uses_sent_per_line = (
+        doc_fmt != "docx"
+        and len(multi_sent_units) > 0
+        and (doc_sent_per_line_count / len(multi_sent_units)) >= 0.6
+    )
+
     # Reconstruct ONLY units that have verified span replacements; untouched sentences use exact raw_text
     unit_replacements: dict[str, dict[str, Any]] = {}
     applied_span_ids: list[str] = []
@@ -509,6 +751,15 @@ def apply_verified_patches(
         if not u_pkts:
             continue
         usents = sents_by_unit.get(uid, [])
+        use_nl_sep = (
+            doc_fmt != "docx"
+            and (
+                _unit_uses_sentence_per_line(u, usents)
+                or (len(usents) == 1 and doc_uses_sent_per_line and u.get("element_type") in {"body_paragraph", "abstract", "paragraph", "text"})
+            )
+        )
+        line_sep = "\r\n" if "\r\n" in str(u.get("raw_text", "")) else "\n"
+
         # Map sentence start index -> (end_index, selected_text, span_id)
         span_by_start: dict[int, tuple[int, str, str]] = {}
         for pkt in u_pkts:
@@ -523,7 +774,16 @@ def apply_verified_patches(
         while i < len(usents):
             if i in span_by_start:
                 end_i, sel_txt, sid = span_by_start[i]
-                rebuilt_parts.append(sel_txt.strip())
+                cleaned_sel = sel_txt.strip()
+                if use_nl_sep:
+                    if "\n" in cleaned_sel:
+                        sel_lines = [ln.strip() for ln in cleaned_sel.splitlines() if ln.strip()]
+                        rebuilt_parts.append(line_sep.join(sel_lines))
+                    else:
+                        split_sel = split_sentences(cleaned_sel, latex_aware=(doc_fmt == "latex")) or [cleaned_sel]
+                        rebuilt_parts.append(line_sep.join(s_part.strip() for s_part in split_sel if s_part.strip()))
+                else:
+                    rebuilt_parts.append(cleaned_sel)
                 applied_span_ids.append(sid)
                 i = end_i + 1
             else:
@@ -531,7 +791,7 @@ def apply_verified_patches(
                 rebuilt_parts.append(usents[i]["raw_text"])
                 i += 1
 
-        new_body = " ".join(rebuilt_parts)
+        new_body = (line_sep if use_nl_sep else " ").join(rebuilt_parts)
         new_raw = u["prefix"] + new_body + u["suffix"]
         unit_replacements[uid] = {
             "unit": u,

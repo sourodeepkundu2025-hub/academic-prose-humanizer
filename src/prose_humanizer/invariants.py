@@ -179,6 +179,34 @@ _STUTTER_PATTERNS = [
     re.compile(r"\b(?:routed\s+routing|exclusively\s+using\s+only|zero\s+routing\s+swaps,\s+no\s+routing\s+swaps|inter-interventional)\b", re.IGNORECASE),
 ]
 
+# FLU-6: Consecutive & mismatched double-determiner guard (catches `a the`, `the a`, `an the`, `this the`, `the this`, etc.
+# while preserving valid complementizer constructions like `confirms that the ...` / `shows that a ...` and hyphenated `the that-clause`).
+_FLU6_SENTINEL_MASK_RE = re.compile(r"⟦[^⟦⟧]+⟧")
+_FLU6_DOUBLE_DETERMINER_RE = re.compile(
+    r"(?<!['’-])\b(?:"
+    r"(?:the|a|an)\s+(?:the|a|an)"
+    r"|(?:this|these|those|each|every|our|their|its)\s+(?:the|a|an)"
+    r"|(?:the|a|an)\s+(?:this|that|these|those|our|their|its|every)"
+    r")\b(?!['’-])",
+    re.IGNORECASE,
+)
+
+
+def find_flu6_double_determiners(orig_plain: str, cand_plain: str) -> list[str]:
+    """Return newly introduced FLU-6 consecutive/mismatched double-determiner artifacts (ignoring sentinel interiors)."""
+    o_masked = _FLU6_SENTINEL_MASK_RE.sub(" SENTINELTOK ", orig_plain or "")
+    c_masked = _FLU6_SENTINEL_MASK_RE.sub(" SENTINELTOK ", cand_plain or "")
+    orig_counts = Counter(m.group(0).lower() for m in _FLU6_DOUBLE_DETERMINER_RE.finditer(o_masked))
+    seen_cand: Counter[str] = Counter()
+    hits: list[str] = []
+    for m in _FLU6_DOUBLE_DETERMINER_RE.finditer(c_masked):
+        raw_hit = m.group(0)
+        key = raw_hit.lower()
+        seen_cand[key] += 1
+        if seen_cand[key] > orig_counts.get(key, 0):
+            hits.append(raw_hit)
+    return hits
+
 _CITE_KEY_RE = re.compile(r"\\cite[a-zA-Z]*(?:\[[^\]]*\])*\{([^}]+)\}")
 _REF_KEY_RE = re.compile(r"\\(?:ref|eqref|pageref|autoref|cref|Cref)\{([^}]+)\}")
 _LABEL_KEY_RE = re.compile(r"\\label\{([^}]+)\}")
@@ -846,12 +874,14 @@ def _check_d3_entities(
         raw_c = eval_cand_raw if eval_cand_raw is not None else cand_plain
         bad_user_terms: list[dict[str, Any]] = []
         for term in sorted({str(t).strip() for t in extra_protected_terms if t and str(t).strip()}, key=len, reverse=True):
-            # Check in whichever space (raw or plain) the term appears in original
-            if term in raw_o:
+            # Check in whichever space (raw or plain) the term appears as a boundary-matched token in original
+            # (prevents false-positive drops when e.g. `SABRE` is a substring of `LightSABRE`).
+            term_re = _entity_boundary_pattern(term, allow_plural=False, ignore_case=False)
+            if term_re.search(raw_o):
                 status, ev = _inspect_entity_preservation(term, raw_o, raw_c, allow_plural=False)
                 if status != "ok":
                     bad_user_terms.append({"term": term, "issue": status, "got": ev})
-            elif term in orig_plain:
+            elif term_re.search(orig_plain):
                 status, ev = _inspect_entity_preservation(term, orig_plain, cand_plain, allow_plural=False)
                 if status != "ok":
                     bad_user_terms.append({"term": term, "issue": status, "got": ev})
@@ -1428,6 +1458,17 @@ def _check_d7_grammar_dashes_runons(
                 {"match": m.group(0)},
             )
             break
+
+    flu6_det_hits = find_flu6_double_determiners(orig_plain, cand_plain)
+    if flu6_det_hits:
+        _add_violation(
+            violations,
+            "D7",
+            "FLU6_DOUBLE_DETERMINER_ARTIFACT",
+            "critical",
+            f"FLU-6 consecutive/mismatched double-determiner artifact detected: {flu6_det_hits}.",
+            {"matches": flu6_det_hits},
+        )
 
     typo_hits = [m.group(0) for m in _KNOWN_TYPOS_RE.finditer(cand_plain) if not re.search(re.escape(m.group(0)), orig_plain, re.IGNORECASE)]
     if typo_hits:

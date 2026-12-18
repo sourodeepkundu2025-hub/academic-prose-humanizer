@@ -1,4 +1,4 @@
-"""Standalone offline Academic Prose Humanizer engine (`prose_humanizer` v3.0).
+"""Standalone offline Academic Prose Humanizer engine (`prose_humanizer` v3.1).
 
 End-to-end declarative TOML-contract-driven, event-driven LLM Research Harness & offline suite:
 - Declarative TOML Contracts (`contracts/{harness,presets,invariants,routing,team}.toml`) + pure stdlib loader
@@ -16,7 +16,7 @@ End-to-end declarative TOML-contract-driven, event-driven LLM Research Harness &
 
 from __future__ import annotations
 
-__version__ = "3.0.0"
+__version__ = "3.1.0"
 
 OFFLINE_PROXY_DISCLAIMER = (
     "Local Mode B risk scores (Tier1_ZeroML_AntiGoodhart_13f / Tier3_Hybrid_AntiGoodhart_18f) "
